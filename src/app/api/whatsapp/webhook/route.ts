@@ -675,6 +675,31 @@ async function processStatus(status: any) {
   }
 }
 
+/**
+ * Downloads Meta media bytes for a WhatsApp mediaId and stores them locally
+ * so the Inbox can render images, videos, audio, and documents reliably
+ * after Meta's temporary media URL expires.
+ */
+async function downloadAndStoreWhatsAppMedia(
+  mediaId: string | null,
+  contextLabel: string,
+): Promise<string | null> {
+  if (!mediaId) return null
+  try {
+    const media = await downloadMediaBytes(mediaId)
+    if (media.success && media.base64) {
+      const stored = await storeMedia(
+        Buffer.from(media.base64, "base64"),
+        media.mimeType || "application/octet-stream",
+      )
+      return stored.url
+    }
+  } catch (error) {
+    console.error(`Could not store ${contextLabel} media:`, error)
+  }
+  return mediaId
+}
+
 async function processMessage(msg: any, contact: any) {
   const from = msg.from // customer phone
   const customerName = contact?.profile?.name || "Unknown"
@@ -808,23 +833,7 @@ async function processMessage(msg: any, contact: any) {
   // so storing the id meant nothing could ever render what a customer sent —
   // an image arrived as an empty bubble. Pull the bytes now and keep a path the
   // inbox can display.
-  let storedMediaUrl: string | null = mediaId
-  if (mediaId) {
-    try {
-      const media = await downloadMediaBytes(mediaId)
-      if (media.success && media.base64) {
-        const stored = await storeMedia(
-          Buffer.from(media.base64, "base64"),
-          media.mimeType || "application/octet-stream",
-        )
-        storedMediaUrl = stored.url
-      }
-    } catch (error) {
-      // Keep the id rather than dropping the message: the text still matters,
-      // and the inbox says plainly when an attachment could not be fetched.
-      console.error("Could not store inbound media:", error)
-    }
-  }
+  const storedMediaUrl = await downloadAndStoreWhatsAppMedia(mediaId, "inbound")
 
   // ─── Store inbound message (deduped on the WhatsApp message id) ───
   try {
@@ -2660,19 +2669,25 @@ async function processEcho(echo: any) {
     return
   }
 
+  const parsed = parseMessage(echo)
+  const caption = echo?.[echo?.type]?.caption ?? null
   const text =
     echo?.text?.body ??
-    echo?.[echo?.type]?.caption ??
-    (echo?.type ? `[${echo.type}]` : "")
+    caption ??
+    parsed.content
+  const storedMediaUrl = await downloadAndStoreWhatsAppMedia(parsed.mediaId, "echo")
 
   await db.message.create({
     data: {
       conversationId: conversation.id,
       customerId: customer.id,
+      tenantId: conversation.tenantId || currentTenant()?.tenantId || null,
       externalId: echo.id ?? null,
       direction: "OUTBOUND",
-      type: (echo?.type ?? "text").toUpperCase(),
+      type: parsed.messageType,
       content: text,
+      caption,
+      mediaUrl: storedMediaUrl,
       status: "SENT",
       // Nobody in this panel typed it, and pretending a staff member did would
       // put a name against words they never wrote.
@@ -2681,6 +2696,14 @@ async function processEcho(echo: any) {
     },
   }).catch(error => {
     console.error("Could not store an echoed message:", error)
+  })
+
+  publish({
+    type: "message",
+    conversationId: conversation.id,
+    direction: "OUTBOUND",
+    preview: text.slice(0, 120),
+    tenantId: conversation.tenantId || currentTenant()?.tenantId || undefined,
   })
 
   await db.conversation.update({
