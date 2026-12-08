@@ -271,7 +271,7 @@ export function CannedPicker({ onPick }: { onPick: (text: string) => void }) {
           <Zap className="h-4 w-4 text-stone-500 hover:text-amber-600" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-80 p-2">
+      <PopoverContent align="start" collisionPadding={12} className="w-[min(20rem,calc(100vw-1.5rem))] max-h-[75vh] overflow-y-auto p-2">
         <div className="flex items-center justify-between px-1 pb-1.5 border-b mb-1">
           <span className="text-[11px] font-semibold text-stone-600 flex items-center gap-1">
             <Zap className="h-3 w-3 text-amber-500" /> Canned Replies

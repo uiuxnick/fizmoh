@@ -20,5 +20,10 @@ export const viewport: Viewport = {
 }
 
 export default function MobilePwaLayout({ children }: { children: React.ReactNode }) {
-  return <>{children}</>
+  return (
+    <>
+      <style>{`#fizmoh-widget-host, #fizmoh-widget-container, .fizmoh-widget-launcher { display: none !important; }`}</style>
+      {children}
+    </>
+  )
 }

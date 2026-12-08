@@ -284,7 +284,7 @@ export function TemplatePicker({
           )}
         </PopoverTrigger>
 
-        <PopoverContent align="start" className="w-[420px] max-h-[85vh] overflow-y-auto p-3">
+        <PopoverContent align="start" collisionPadding={12} className="w-[min(420px,calc(100vw-1.5rem))] max-h-[75vh] overflow-y-auto p-3">
           <div className="flex items-center justify-between border-b pb-2 mb-2">
             <span className="text-xs font-bold text-stone-800 flex items-center gap-1.5">
               <FileText className="h-4 w-4 text-emerald-600" />
