@@ -18,6 +18,8 @@
 
     const path = window.location.pathname || "";
     if (
+      path === "/m" ||
+      path.startsWith("/m/") ||
       path.startsWith("/dashboard") ||
       path.startsWith("/platform") ||
       path.startsWith("/admin") ||

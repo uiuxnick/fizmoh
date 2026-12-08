@@ -66,6 +66,7 @@ export function PwaChatThread({
   const [suggestions, setSuggestions] = useState<string[]>([])
   const [loadingSuggestions, setLoadingSuggestions] = useState(false)
   const [sheetOpen, setSheetOpen] = useState(false)
+  const [serverSession, setServerSession] = useState<{ open: boolean; hoursLeft: number } | null>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
 
   const displayName =
@@ -79,17 +80,24 @@ export function PwaChatThread({
     ? conversation.customerPhone
     : maskPhoneNumber(conversation.customerPhone, false)
 
-  const sessionOpen = (() => {
-    if (conversation.channel && conversation.channel !== "WHATSAPP") return true
-    if (!conversation.sessionExpiresAt) return false
-    return new Date(conversation.sessionExpiresAt).getTime() > Date.now()
+  const fallbackSession = (() => {
+    if (conversation.channel && conversation.channel !== "WHATSAPP") return { open: true, hoursLeft: 24 }
+    if (!conversation.sessionExpiresAt) return { open: false, hoursLeft: 0 }
+    const ms = new Date(conversation.sessionExpiresAt).getTime() - Date.now()
+    return { open: ms > 0, hoursLeft: Math.max(0, Math.round(ms / 3_600_000)) }
   })()
+
+  const activeSession = serverSession ?? fallbackSession
+  const sessionOpen = activeSession.open
 
   const loadMessages = useCallback(async (showSpinner = false) => {
     if (showSpinner) setLoading(true)
     try {
       const res = await fetch(`/api/conversations/${conversation.id}/messages`, { cache: "no-store" })
       const d = await res.json().catch(() => ({}))
+      if (d.session && typeof d.session.open === "boolean") {
+        setServerSession({ open: d.session.open, hoursLeft: Number(d.session.hoursLeft || 0) })
+      }
       const list: PwaMessage[] = Array.isArray(d.conversation?.messages)
         ? d.conversation.messages
         : Array.isArray(d.messages)
@@ -107,6 +115,7 @@ export function PwaChatThread({
   }, [conversation.id])
 
   useEffect(() => {
+    setServerSession(null)
     void loadMessages(true)
   }, [conversation.id, loadMessages])
 
@@ -239,13 +248,24 @@ export function PwaChatThread({
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-1.5">
               <span className="text-sm font-bold text-slate-900 truncate">{displayName}</span>
-              <span
-                className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full shrink-0 ${
-                  sessionOpen ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"
-                }`}
-              >
-                {sessionOpen ? "24h Open" : "Closed"}
-              </span>
+              {isWhatsApp && (
+                <span
+                  className={`inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0 ${
+                    sessionOpen
+                      ? "bg-emerald-50 text-emerald-700 border border-emerald-200/80"
+                      : "bg-amber-50 text-amber-700 border border-amber-200/80"
+                  }`}
+                >
+                  {sessionOpen ? (
+                    <>
+                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                      <span>24h ({activeSession.hoursLeft}h left)</span>
+                    </>
+                  ) : (
+                    <span>Template required</span>
+                  )}
+                </span>
+              )}
             </div>
             <div className="text-[11px] text-slate-500 font-mono flex items-center gap-1 truncate">
               {!canViewPhoneNumbers && <Lock className="h-2.5 w-2.5 text-amber-600 shrink-0" />}
@@ -390,6 +410,13 @@ export function PwaChatThread({
               {s}
             </button>
           ))}
+        </div>
+      )}
+
+      {/* 24h Window Closed Banner */}
+      {isWhatsApp && !sessionOpen && !isInternalNote && (
+        <div className="px-3 md:px-4 py-1.5 bg-amber-50 border-t border-amber-200 text-[11px] font-medium text-amber-900 flex items-center justify-between gap-2">
+          <span>24h WhatsApp window closed — use an approved Template to re-open.</span>
         </div>
       )}
 
