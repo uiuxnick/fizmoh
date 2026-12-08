@@ -1,12 +1,19 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import {
-  ArrowLeft, Check, CheckCheck, CheckCircle2, Clock, FileText, Loader2,
-  Lock, MoreVertical, Paperclip, Send, Sparkles, Tag, UserCheck, X,
+  ArrowLeft, Check, CheckCheck, CheckCircle2, Clock, Loader2,
+  Lock, MoreVertical, Send, Sparkles, Tag, UserCheck,
 } from "lucide-react"
 import { toast } from "sonner"
 import { maskPhoneNumber } from "@/lib/permissions"
+import { CannedPicker } from "@/components/views/conversation-tools"
+import {
+  AiVoiceReplyButton, AttachmentChip, ComposerAttachments, MessageMedia,
+  VoiceRecorder, type Attachment,
+} from "@/components/views/composer-tools"
+import { TemplatePicker } from "@/components/views/template-picker"
+import { CatalogPicker } from "@/components/views/catalog-picker"
 import {
   parseLabelList,
   type PwaConversation,
@@ -38,21 +45,6 @@ function formatTime(iso: string) {
   }
 }
 
-function isMediaImage(type: string, url?: string | null) {
-  if (type === "IMAGE" || type === "STICKER") return true
-  return Boolean(url && /\.(png|jpe?g|gif|webp)($|\?)/i.test(url))
-}
-
-function isMediaVideo(type: string, url?: string | null) {
-  if (type === "VIDEO") return true
-  return Boolean(url && /\.(mp4|webm|mov)($|\?)/i.test(url))
-}
-
-function isMediaAudio(type: string, url?: string | null) {
-  if (type === "AUDIO" || type === "VOICE") return true
-  return Boolean(url && /\.(mp3|ogg|wav|m4a|aac)($|\?)/i.test(url))
-}
-
 export function PwaChatThread({
   conversation,
   staff,
@@ -70,13 +62,11 @@ export function PwaChatThread({
   const [text, setText] = useState("")
   const [isInternalNote, setIsInternalNote] = useState(false)
   const [sending, setSending] = useState(false)
-  const [uploading, setUploading] = useState(false)
-  const [attachment, setAttachment] = useState<{ url: string; type: string; name: string } | null>(null)
+  const [attachment, setAttachment] = useState<Attachment | null>(null)
   const [suggestions, setSuggestions] = useState<string[]>([])
   const [loadingSuggestions, setLoadingSuggestions] = useState(false)
   const [sheetOpen, setSheetOpen] = useState(false)
   const scrollRef = useRef<HTMLDivElement>(null)
-  const fileRef = useRef<HTMLInputElement>(null)
 
   const displayName =
     conversation.customerName && conversation.customerName !== "Unknown"
@@ -95,81 +85,93 @@ export function PwaChatThread({
     return new Date(conversation.sessionExpiresAt).getTime() > Date.now()
   })()
 
+  const loadMessages = useCallback(async (showSpinner = false) => {
+    if (showSpinner) setLoading(true)
+    try {
+      const res = await fetch(`/api/conversations/${conversation.id}/messages`, { cache: "no-store" })
+      const d = await res.json().catch(() => ({}))
+      const list: PwaMessage[] = Array.isArray(d.conversation?.messages)
+        ? d.conversation.messages
+        : Array.isArray(d.messages)
+          ? d.messages
+          : []
+      setMessages(list)
+      if (conversation.unreadCount > 0) {
+        onConversationUpdated(conversation.id, { unreadCount: 0 })
+      }
+    } catch {
+      // keep existing messages on transient error
+    } finally {
+      if (showSpinner) setLoading(false)
+    }
+  }, [conversation.id])
+
   useEffect(() => {
-    let active = true
-    setLoading(true)
-    fetch(`/api/conversations/${conversation.id}/messages`, { cache: "no-store" })
-      .then((r) => r.json())
-      .then((d) => {
-        if (!active) return
-        setMessages(Array.isArray(d.messages) ? d.messages : [])
-        if (conversation.unreadCount > 0) {
-          onConversationUpdated(conversation.id, { unreadCount: 0 })
-        }
-      })
-      .catch(() => {})
-      .finally(() => { if (active) setLoading(false) })
-    return () => { active = false }
-  }, [conversation.id, refreshSignal])
+    void loadMessages(true)
+  }, [conversation.id, loadMessages])
+
+  useEffect(() => {
+    if (refreshSignal > 0) {
+      void loadMessages(false)
+    }
+  }, [refreshSignal, loadMessages])
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" })
   }, [messages.length])
 
-  async function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0]
-    e.target.value = ""
-    if (!file) return
-    setUploading(true)
-    try {
-      const form = new FormData()
-      form.append("file", file)
-      const res = await fetch("/api/media/upload", { method: "POST", body: form })
-      const data = await res.json().catch(() => ({}))
-      if (!res.ok || !data.url) {
-        toast.error(data.error || "Upload failed")
-        return
-      }
-      const type = String(data.category || "DOCUMENT").toUpperCase()
-      setAttachment({ url: data.url, type: type === "IMAGE" || type === "VIDEO" || type === "AUDIO" ? type : "DOCUMENT", name: file.name })
-    } catch {
-      toast.error("Could not upload file")
-    } finally {
-      setUploading(false)
-    }
-  }
-
   async function handleSend(e?: React.FormEvent) {
     e?.preventDefault()
     if (sending) return
     const trimmed = text.trim()
-    if (!trimmed && !attachment) return
+    if (!trimmed && !( !isInternalNote && attachment )) return
     setSending(true)
     try {
+      const body: Record<string, unknown> = {
+        content: trimmed,
+        direction: isInternalNote ? "INTERNAL_NOTE" : "OUTBOUND",
+        senderId: staff.id,
+      }
+      if (!isInternalNote && attachment) {
+        if (attachment.kind === "location") {
+          body.location = {
+            latitude: attachment.latitude,
+            longitude: attachment.longitude,
+            name: attachment.name,
+          }
+          body.type = "LOCATION"
+          if (!trimmed) body.content = attachment.name || "Shared location"
+        } else {
+          body.type = attachment.type
+          body.mediaUrl = attachment.url
+          body.filename = attachment.filename
+          if (!trimmed) body.content = attachment.filename || `[${attachment.type}]`
+        }
+      }
+
       const res = await fetch(`/api/conversations/${conversation.id}/messages`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          content: trimmed || (attachment ? attachment.name : ""),
-          direction: isInternalNote ? "INTERNAL_NOTE" : "OUTBOUND",
-          type: attachment ? attachment.type : "TEXT",
-          mediaUrl: attachment?.url || undefined,
-          senderId: staff.id,
-        }),
+        body: JSON.stringify(body),
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) {
         toast.error(data.error || "Could not send message")
         return
       }
+      if (data.delivered === false) {
+        toast.error(data.error || "WhatsApp did not accept the message")
+      }
       if (data.message) {
-        setMessages((prev) => [...prev, data.message])
+        setMessages((prev) => (prev.some((m) => m.id === data.message.id) ? prev : [...prev, data.message]))
+      } else {
+        void loadMessages(false)
       }
       setText("")
       setAttachment(null)
       setSuggestions([])
       onConversationUpdated(conversation.id, {
-        lastMessageText: trimmed || attachment?.name || "",
+        lastMessageText: String(body.content || ""),
         lastMessageAt: new Date().toISOString(),
       })
     } catch {
@@ -210,6 +212,7 @@ export function PwaChatThread({
   }
 
   const activeLabels = parseLabelList(conversation.labels)
+  const isWhatsApp = !conversation.channel || conversation.channel === "WHATSAPP"
 
   return (
     <div
@@ -272,7 +275,7 @@ export function PwaChatThread({
         </div>
 
         {/* Compact Quick Action Bar */}
-        <div className="px-3 pb-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+        <div className="px-3 md:px-4 pb-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
           <button
             type="button"
             onClick={() => setSheetOpen(true)}
@@ -310,7 +313,7 @@ export function PwaChatThread({
       </header>
 
       {/* Messages */}
-      <div ref={scrollRef} className="flex-1 overflow-y-auto px-3 py-3 space-y-2.5">
+      <div ref={scrollRef} className="flex-1 overflow-y-auto px-3 md:px-5 py-3 space-y-2.5">
         {loading ? (
           <div className="flex items-center justify-center py-12">
             <Loader2 className="h-6 w-6 animate-spin text-emerald-600" />
@@ -330,13 +333,13 @@ export function PwaChatThread({
             }
             const isNote = m.direction === "INTERNAL_NOTE"
             const outgoing = m.direction === "OUTBOUND"
-            const hasMedia = Boolean(m.mediaUrl && (m.mediaUrl.startsWith("http") || m.mediaUrl.startsWith("/")))
+            const hasMedia = Boolean(m.mediaUrl)
             const deletedOnWa = Boolean(m.interactiveData && (m.interactiveData as any).deletedOnWhatsApp)
 
             return (
               <div key={m.id} className={`flex ${outgoing || isNote ? "justify-end" : "justify-start"}`}>
                 <div
-                  className={`max-w-[82%] rounded-2xl px-3 py-2 shadow-2xs ${
+                  className={`max-w-[82%] md:max-w-[68%] rounded-2xl px-3 py-2 shadow-2xs ${
                     isNote
                       ? "bg-amber-50 border border-amber-200 text-amber-950 rounded-br-sm"
                       : outgoing
@@ -351,28 +354,8 @@ export function PwaChatThread({
                   )}
 
                   {hasMedia && m.mediaUrl && (
-                    <div className="mb-1.5 overflow-hidden rounded-xl">
-                      {isMediaImage(m.type, m.mediaUrl) ? (
-                        <a href={m.mediaUrl} target="_blank" rel="noopener noreferrer">
-                          <img src={m.mediaUrl} alt="attachment" className="max-h-60 w-auto rounded-xl object-cover" />
-                        </a>
-                      ) : isMediaVideo(m.type, m.mediaUrl) ? (
-                        <video src={m.mediaUrl} controls className="max-h-56 w-full rounded-xl bg-black" />
-                      ) : isMediaAudio(m.type, m.mediaUrl) ? (
-                        <audio src={m.mediaUrl} controls className="max-w-full" />
-                      ) : (
-                        <a
-                          href={m.mediaUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className={`flex items-center gap-2 p-2.5 rounded-xl border ${
-                            outgoing ? "bg-emerald-700/60 border-emerald-500 text-white" : "bg-slate-50 border-slate-200 text-slate-800"
-                          }`}
-                        >
-                          <FileText className="h-5 w-5 shrink-0" />
-                          <span className="text-xs font-semibold truncate">{m.content || "Download Document"}</span>
-                        </a>
-                      )}
+                    <div className="mb-1.5">
+                      <MessageMedia url={m.mediaUrl} type={m.type} outgoing={outgoing} />
                     </div>
                   )}
 
@@ -396,7 +379,7 @@ export function PwaChatThread({
 
       {/* AI Suggestions */}
       {suggestions.length > 0 && (
-        <div className="px-3 py-1.5 bg-white/90 border-t border-slate-200 flex gap-1.5 overflow-x-auto no-scrollbar">
+        <div className="px-3 md:px-4 py-1.5 bg-white/90 border-t border-slate-200 flex gap-1.5 overflow-x-auto no-scrollbar">
           {suggestions.map((s, i) => (
             <button
               key={i}
@@ -412,73 +395,80 @@ export function PwaChatThread({
 
       {/* Pending Attachment Preview */}
       {attachment && (
-        <div className="px-3 py-2 bg-white border-t border-slate-200 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <FileText className="h-4 w-4 text-emerald-600 shrink-0" />
-            <span className="text-xs font-medium text-slate-700 truncate">{attachment.name}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setAttachment(null)}
-            className="h-6 w-6 rounded-full bg-slate-100 flex items-center justify-center text-slate-500 cursor-pointer"
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
+        <div className="px-3 md:px-4 py-2 bg-white border-t border-slate-200">
+          <AttachmentChip attachment={attachment} onClear={() => setAttachment(null)} />
         </div>
       )}
 
       {/* Sticky Bottom Composer */}
       <form
         onSubmit={handleSend}
-        className="bg-white border-t border-slate-200 px-3 pt-2 pb-[max(0.65rem,env(safe-area-inset-bottom))] shrink-0"
+        className={`bg-white border-t border-slate-200 px-3 md:px-4 pt-2 shrink-0 ${
+          embedded ? "pb-3" : "pb-[max(0.65rem,env(safe-area-inset-bottom))]"
+        }`}
       >
-        <div className="flex items-center gap-1.5 mb-2">
-          <button
-            type="button"
-            onClick={() => setIsInternalNote(false)}
-            className={`h-6 px-2.5 rounded-full text-[11px] font-semibold cursor-pointer ${
-              !isInternalNote ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-600"
-            }`}
-          >
-            Reply
-          </button>
-          <button
-            type="button"
-            onClick={() => setIsInternalNote(true)}
-            className={`h-6 px-2.5 rounded-full text-[11px] font-semibold cursor-pointer ${
-              isInternalNote ? "bg-amber-500 text-white" : "bg-slate-100 text-slate-600"
-            }`}
-          >
-            Internal Note
-          </button>
+        <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setIsInternalNote(false)}
+              className={`h-6 px-2.5 rounded-full text-[11px] font-semibold cursor-pointer ${
+                !isInternalNote ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-600"
+              }`}
+            >
+              Reply
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsInternalNote(true)}
+              className={`h-6 px-2.5 rounded-full text-[11px] font-semibold cursor-pointer ${
+                isInternalNote ? "bg-amber-500 text-white" : "bg-slate-100 text-slate-600"
+              }`}
+            >
+              Internal Note
+            </button>
+          </div>
+
+          {!isInternalNote && (
+            <div className="flex items-center gap-0.5 bg-slate-100 px-1 py-0.5 rounded-xl border border-slate-200/80">
+              <CannedPicker onPick={(val) => setText(val)} />
+              <ComposerAttachments onAttach={setAttachment} />
+              <VoiceRecorder onRecorded={setAttachment} />
+              <AiVoiceReplyButton text={text} onGenerated={setAttachment} />
+              {isWhatsApp && (
+                <>
+                  <TemplatePicker
+                    conversationId={conversation.id}
+                    customerName={displayName}
+                    onSent={() => void loadMessages(false)}
+                  />
+                  <CatalogPicker
+                    conversationId={conversation.id}
+                    onSent={() => void loadMessages(false)}
+                  />
+                </>
+              )}
+            </div>
+          )}
         </div>
+
         <div className="flex items-center gap-2">
-          <input
-            ref={fileRef}
-            type="file"
-            accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx"
-            onChange={handleFileSelect}
-            className="hidden"
-          />
-          <button
-            type="button"
-            disabled={uploading}
-            onClick={() => fileRef.current?.click()}
-            className="h-10 w-10 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 shrink-0 cursor-pointer"
-            aria-label="Attach file"
-          >
-            {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Paperclip className="h-4 w-4" />}
-          </button>
           <input
             type="text"
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder={isInternalNote ? "Write a private team note..." : `Message ${displayName}...`}
+            placeholder={
+              isInternalNote
+                ? "Write a private team note..."
+                : attachment
+                  ? "Add a caption, or send directly..."
+                  : `Message ${displayName}...`
+            }
             className="flex-1 h-10 px-3.5 rounded-full border border-slate-200 bg-slate-50 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:bg-white"
           />
           <button
             type="submit"
-            disabled={sending || (!text.trim() && !attachment)}
+            disabled={sending || (!text.trim() && !(!isInternalNote && attachment))}
             className="h-10 w-10 rounded-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white flex items-center justify-center shrink-0 cursor-pointer"
             aria-label="Send"
           >
