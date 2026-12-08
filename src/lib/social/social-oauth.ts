@@ -52,6 +52,7 @@ export async function facebookConsentUrl(baseUrl: string, state: string): Promis
     redirect_uri: facebookRedirectUri(baseUrl),
     response_type: "code",
     scope: FB_SCOPES,
+    auth_type: "rerequest",
     state,
   })
   return `https://www.facebook.com/${version}/dialog/oauth?${params}`
@@ -88,16 +89,83 @@ export async function completeFacebookConnection(code: string, baseUrl: string):
   const longData = await longRes.json()
   const userToken = longData.access_token || tokenData.access_token
 
-  const pagesRes = await fetch(`https://graph.facebook.com/${version}/me/accounts?fields=id,name,access_token,category,picture&access_token=${encodeURIComponent(userToken)}`)
+  const [pagesRes, permsRes] = await Promise.all([
+    fetch(`https://graph.facebook.com/${version}/me/accounts?fields=id,name,access_token,category,picture&access_token=${encodeURIComponent(userToken)}`),
+    fetch(`https://graph.facebook.com/${version}/me/permissions?access_token=${encodeURIComponent(userToken)}`),
+  ])
   const pagesData = await pagesRes.json()
   if (!pagesRes.ok) return { ok: false, error: pagesData.error?.message || `Graph API returned ${pagesRes.status}` }
 
-  const pages: DiscoveredPage[] = (pagesData.data || []).map((p: Record<string, unknown>) => ({
-    id: String(p.id), name: String(p.name), pageAccessToken: String(p.access_token),
-    category: p.category ? String(p.category) : undefined,
-    profilePicUrl: (p.picture as { data?: { url?: string } } | undefined)?.data?.url,
-  }))
-  return { ok: true, pages }
+  const mapPage = (p: Record<string, unknown>): DiscoveredPage | null => {
+    if (!p?.id || !p?.name || typeof p.access_token !== "string" || !p.access_token) return null
+    return {
+      id: String(p.id),
+      name: String(p.name),
+      pageAccessToken: p.access_token,
+      category: p.category ? String(p.category) : undefined,
+      profilePicUrl: (p.picture as { data?: { url?: string } } | undefined)?.data?.url,
+    }
+  }
+
+  const byId = new Map<string, DiscoveredPage>()
+  for (const raw of (pagesData.data || []) as Record<string, unknown>[]) {
+    const mapped = mapPage(raw)
+    if (mapped) byId.set(mapped.id, mapped)
+  }
+
+  let businessesCount = 0
+  if (byId.size === 0) {
+    // Pages managed through a Meta Business Portfolio can be omitted from /me/accounts
+    // until queried via /me/businesses with business_management permission.
+    try {
+      const bizRes = await fetch(
+        `https://graph.facebook.com/${version}/me/businesses?fields=id,name,owned_pages{id,name,access_token,category,picture},client_pages{id,name,access_token,category,picture}&access_token=${encodeURIComponent(userToken)}`,
+      )
+      if (bizRes.ok) {
+        const bizData = await bizRes.json()
+        const businesses = Array.isArray(bizData.data) ? bizData.data : []
+        businessesCount = businesses.length
+        for (const biz of businesses as Record<string, unknown>[]) {
+          for (const edge of ["owned_pages", "client_pages"] as const) {
+            const list = (biz[edge] as { data?: Record<string, unknown>[] } | undefined)?.data || []
+            for (const raw of list) {
+              const mapped = mapPage(raw)
+              if (mapped) byId.set(mapped.id, mapped)
+            }
+          }
+        }
+      }
+    } catch {
+      // Non-fatal fallback; /me/accounts already succeeded.
+    }
+  }
+
+  if (byId.size === 0) {
+    let granted: string[] = []
+    let declined: string[] = []
+    try {
+      if (permsRes.ok) {
+        const permsData = await permsRes.json()
+        for (const row of (permsData.data || []) as Array<{ permission?: string; status?: string }>) {
+          if (row.permission && row.status === "granted") granted.push(row.permission)
+          else if (row.permission && row.status === "declined") declined.push(row.permission)
+        }
+      }
+    } catch {
+      // Ignore permission diagnostic parse error.
+    }
+    console.error("[facebook-oauth] no_pages_found", {
+      accountsCount: Array.isArray(pagesData.data) ? pagesData.data.length : 0,
+      businessesCount,
+      granted,
+      declined,
+    })
+    if (declined.includes("pages_show_list")) {
+      return { ok: false, error: "Facebook permission 'pages_show_list' was not granted. Please reconnect and allow access to your Pages." }
+    }
+  }
+
+  return { ok: true, pages: Array.from(byId.values()) }
 }
 
 /** Subscribes a connected Page to this app's webhook — messages, postbacks, and its feed for comments. */

@@ -64,6 +64,7 @@ export async function exchangeInstagramLogin(input: {
     const long = await call(`https://graph.instagram.com/access_token?${new URLSearchParams({ grant_type: "ig_exchange_token", client_secret: input.appSecret, access_token: short.data.access_token })}`)
     if (!long.ok || typeof long.data.access_token !== "string" || !long.data.access_token || !Number.isFinite(Number(long.data.expires_in)) || Number(long.data.expires_in) <= 0 || Number(long.data.expires_in) > 366 * 86400) {
       failure("long-token-failed", long)
+      const isUnsupportedGet = long.data.error?.code === 100 && /unsupported request/i.test(String(long.data.error?.message || ""))
       // Read-only diagnostics using the valid short token; never persist it or
       // treat profile success as proof of a long-lived connection.
       for (const fields of ["user_id,username", "id,username", ""]) {
@@ -78,6 +79,12 @@ export async function exchangeInstagramLogin(input: {
         } catch {
           diagnostic("short-profile-probe-unavailable")
           break
+        }
+      }
+      if (isUnsupportedGet) {
+        return {
+          ok: false,
+          error: `Instagram rejected the token exchange (code 100: Unsupported request). Ensure the Instagram account is a Professional (Business or Creator) account, and either add it as an accepted Instagram Tester in Meta App Roles (Development Mode) or approve instagram_business_basic in App Review (Live Mode). (Ref: ${diagnosticId})`,
         }
       }
       return { ok: false, error: `[long token] Instagram token exchange failed (${diagnosticId}). Please check Instagram Login setup.` }

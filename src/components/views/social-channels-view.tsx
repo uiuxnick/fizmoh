@@ -26,6 +26,7 @@ export default function SocialChannelsView() {
     const flag = new URLSearchParams(window.location.search).get("social")
     if (!flag) return
     if (flag === "connected") toast.success("Account connected")
+    else if (flag === "no_pages_found") toast.error("No Facebook Pages found. Reconnect and select at least one Page in the Meta prompt (and ensure your account is an App Tester/Admin if the Meta app is in Development Mode).")
     else toast.error(`Could not connect: ${flag.replace(/_/g, " ")}`)
     window.history.replaceState({}, "", window.location.pathname)
   }, [])
