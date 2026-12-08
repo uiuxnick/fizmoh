@@ -2,11 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import {
-  ArrowLeft, Check, CheckCheck, CheckCircle2, Clock, Loader2,
+  ArrowLeft, Check, CheckCheck, CheckCircle2, Clock, FileScan, Loader2,
   Lock, MoreVertical, Send, Sparkles, Tag, UserCheck,
 } from "lucide-react"
 import { toast } from "sonner"
-import { maskPhoneNumber } from "@/lib/permissions"
+import { hasPermission, maskPhoneNumber } from "@/lib/permissions"
 import { CannedPicker } from "@/components/views/conversation-tools"
 import {
   AiVoiceReplyButton, AttachmentChip, ComposerAttachments, MessageMedia,
@@ -23,6 +23,7 @@ import {
   type PwaStaffProfile,
 } from "./types"
 import { PwaActionsSheet } from "./pwa-actions-sheet"
+import { PwaTrainSheet } from "./pwa-train-sheet"
 
 interface PwaChatThreadProps {
   conversation: PwaConversation
@@ -66,6 +67,11 @@ export function PwaChatThread({
   const [suggestions, setSuggestions] = useState<string[]>([])
   const [loadingSuggestions, setLoadingSuggestions] = useState(false)
   const [sheetOpen, setSheetOpen] = useState(false)
+  const [trainOpen, setTrainOpen] = useState(false)
+  const [trainTab, setTrainTab] = useState<"chat" | "ocr">("chat")
+  const [ocrDraftText, setOcrDraftText] = useState("")
+  const [ocrDraftTitle, setOcrDraftTitle] = useState("")
+  const [ocrBusyId, setOcrBusyId] = useState<string | null>(null)
   const [serverSession, setServerSession] = useState<{ open: boolean; hoursLeft: number } | null>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
 
@@ -222,6 +228,30 @@ export function PwaChatThread({
 
   const activeLabels = parseLabelList(conversation.labels)
   const isWhatsApp = !conversation.channel || conversation.channel === "WHATSAPP"
+  const canTrainAi = hasPermission(staff, "manage_ai_assistant")
+
+  async function runMessageOcr(m: PwaMessage) {
+    if (!m.mediaUrl) return
+    setOcrBusyId(m.id)
+    try {
+      const res = await fetch("/api/ocr/extract", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mediaUrl: m.mediaUrl, filename: m.content || "attachment" }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok || !data.text) {
+        toast.error(data.error || "OCR could not read that attachment")
+        return
+      }
+      setOcrDraftText(data.text)
+      setOcrDraftTitle(m.content || "Chat Attachment")
+      setTrainTab("ocr")
+      setTrainOpen(true)
+    } finally {
+      setOcrBusyId(null)
+    }
+  }
 
   return (
     <div
@@ -329,6 +359,19 @@ export function PwaChatThread({
             {loadingSuggestions ? <Loader2 className="h-3 w-3 animate-spin" /> : <Sparkles className="h-3 w-3" />}
             <span>AI Suggest</span>
           </button>
+          {canTrainAi && (
+            <button
+              type="button"
+              onClick={() => {
+                setTrainTab("chat")
+                setTrainOpen(true)
+              }}
+              className="h-7 px-2.5 rounded-full border border-purple-200 bg-purple-50 text-[11px] font-semibold text-purple-700 flex items-center gap-1 shrink-0 cursor-pointer"
+            >
+              <FileScan className="h-3 w-3" />
+              <span>Train AI / OCR</span>
+            </button>
+          )}
         </div>
       </header>
 
@@ -374,8 +417,27 @@ export function PwaChatThread({
                   )}
 
                   {hasMedia && m.mediaUrl && (
-                    <div className="mb-1.5">
+                    <div className="mb-1.5 space-y-1">
                       <MessageMedia url={m.mediaUrl} type={m.type} outgoing={outgoing} />
+                      {canTrainAi && (m.type === "IMAGE" || m.type === "DOCUMENT") && (
+                        <button
+                          type="button"
+                          disabled={ocrBusyId === m.id}
+                          onClick={() => runMessageOcr(m)}
+                          className={`inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full cursor-pointer ${
+                            outgoing
+                              ? "bg-white/15 text-white hover:bg-white/25"
+                              : "bg-purple-50 text-purple-700 border border-purple-200 hover:bg-purple-100"
+                          }`}
+                        >
+                          {ocrBusyId === m.id ? (
+                            <Loader2 className="h-2.5 w-2.5 animate-spin" />
+                          ) : (
+                            <FileScan className="h-2.5 w-2.5" />
+                          )}
+                          <span>OCR Read &amp; Train</span>
+                        </button>
+                      )}
                     </div>
                   )}
 
@@ -512,6 +574,15 @@ export function PwaChatThread({
         staffList={staffList}
         onUpdated={(patch) => onConversationUpdated(conversation.id, patch)}
         onLabelCreated={onLabelCreated}
+      />
+
+      <PwaTrainSheet
+        open={trainOpen}
+        onClose={() => setTrainOpen(false)}
+        conversationId={conversation.id}
+        initialTab={trainTab}
+        initialOcrText={ocrDraftText}
+        initialOcrTitle={ocrDraftTitle}
       />
     </div>
   )
