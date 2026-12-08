@@ -23,19 +23,19 @@ export function PwaSplash({ visible }: PwaSplashProps) {
       <div className="relative flex items-center justify-center mb-6">
         <span className="absolute h-28 w-28 rounded-full border border-emerald-300/30 animate-ping [animation-duration:2.2s]" />
         <span className="absolute h-24 w-24 rounded-full bg-emerald-400/20 animate-pulse" />
-        <div className="relative h-20 w-20 rounded-3xl bg-white/15 backdrop-blur-md border border-white/25 shadow-2xl flex items-center justify-center">
-          <MessageSquareText className="h-10 w-10 text-white drop-shadow" />
+        <div className="relative h-20 w-20 rounded-3xl bg-white/15 backdrop-blur-md border border-white/25 shadow-2xl flex items-center justify-center p-3">
+          <img src="/fizmoh-icon.png" alt="Fizmoh" className="h-full w-full object-contain drop-shadow" />
         </div>
       </div>
 
       {/* Brand Title */}
-      <div className="relative text-center space-y-1.5">
-        <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-white/10 border border-white/15 text-[11px] font-semibold tracking-wide text-emerald-100 mb-1">
+      <div className="relative text-center space-y-2">
+        <img src="/fizmoh-logo-light.png" alt="Fizmoh" className="h-10 w-auto object-contain mx-auto" />
+        <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-white/10 border border-white/15 text-[11px] font-semibold tracking-wide text-emerald-100">
           <Sparkles className="h-3 w-3 text-emerald-300" />
-          <span>Multi-Tenant SaaS Inbox</span>
+          <span>Omnichannel Team Inbox</span>
         </div>
-        <h1 className="text-3xl font-extrabold tracking-tight">Fizmoh Chat</h1>
-        <p className="text-xs text-emerald-100/80 font-medium">Real-time conversations · Everywhere</p>
+        <p className="text-xs text-emerald-100/80 font-medium">WhatsApp · Instagram · Messenger · Web</p>
       </div>
 
       {/* Animated Loading Bar */}

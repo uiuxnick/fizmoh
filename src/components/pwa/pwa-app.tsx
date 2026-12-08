@@ -422,13 +422,13 @@ export function PwaApp() {
           <div className="flex flex-col items-center xl:items-stretch gap-5 w-full">
             <div className="flex items-center justify-center xl:justify-start gap-2.5 px-1">
               <div
-                className="h-10 w-10 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center shadow-lg shadow-emerald-900/40 shrink-0"
-                title={`${workspaceName} · Fizmoh Chat`}
+                className="h-10 w-10 rounded-2xl bg-white/10 border border-white/15 flex items-center justify-center shadow-lg shadow-emerald-950/40 shrink-0 p-1.5"
+                title={`${workspaceName} · Fizmoh`}
               >
-                <MessageSquareText className="h-5 w-5" />
+                <img src="/fizmoh-icon.png" alt="Fizmoh" className="h-full w-full object-contain" />
               </div>
               <div className="hidden xl:block min-w-0">
-                <div className="text-sm font-bold text-white truncate">Fizmoh Chat</div>
+                <div className="text-sm font-bold text-white truncate">Fizmoh</div>
                 <div className="text-[11px] text-emerald-300/80 truncate">{workspaceName}</div>
               </div>
             </div>
@@ -794,8 +794,8 @@ export function PwaApp() {
                       <div className="flex items-center gap-3">
                         <Smartphone className="h-6 w-6 shrink-0" />
                         <div>
-                          <div className="text-sm font-bold">Install Fizmoh Chat</div>
-                          <div className="text-[11px] text-emerald-100">Install on Phone, Tablet, Laptop or PC</div>
+                          <div className="text-sm font-bold">Install Fizmoh</div>
+                          <div className="text-[11px] text-emerald-100">Install on Phone, Tablet, Laptop or Desktop</div>
                         </div>
                       </div>
                       <button
