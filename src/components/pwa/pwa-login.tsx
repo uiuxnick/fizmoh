@@ -93,7 +93,7 @@ export function PwaLogin({ onSuccess }: PwaLoginProps) {
       <div className="w-full max-w-md mx-auto flex-1 flex flex-col justify-center">
         {/* Hero Card */}
         <div className="rounded-3xl bg-gradient-to-br from-[#064e3b] via-emerald-700 to-teal-800 p-6 text-white shadow-lg shadow-emerald-900/15 mb-5">
-          <div className="flex items-center justify-between gap-3 mb-3.5">
+          <div className="flex items-center justify-between gap-3">
             <div className="inline-flex items-center rounded-2xl bg-white px-3.5 py-1.5 shadow-sm">
               <img src="/brand/fizmoh-mascot-logo.webp" alt="Fizmoh" className="h-11 w-auto object-contain" />
             </div>
@@ -101,9 +101,6 @@ export function PwaLogin({ onSuccess }: PwaLoginProps) {
               Inbox
             </span>
           </div>
-          <p className="text-sm text-emerald-50/95 leading-relaxed">
-            Sign in to your Fizmoh workspace to manage live WhatsApp, Instagram, Messenger &amp; Web conversations anywhere.
-          </p>
         </div>
 
         {/* Auth Card */}
