@@ -81,7 +81,7 @@ self.addEventListener("fetch", event => {
 /* Web Push. Nothing is sent yet; the handler is here so a subscription works
    the moment a push key is configured. */
 self.addEventListener("push", event => {
-  let payload = { title: "Oman Adventures", body: "You have a new notification" }
+  let payload = { title: "Fizmoh Chat", body: "You have a new message" }
   let raw = null
   try {
     if (event.data) raw = event.data.json()
@@ -100,16 +100,16 @@ self.addEventListener("push", event => {
       body: payload.body,
       icon: "/icon-192.png",
       badge: "/icon-192.png",
-      tag: payload.tag || "wptour-push",
+      tag: payload.tag || "fizmoh-push",
       renotify: true,
-      data: { url: payload.url || "/whatsapp" },
+      data: { url: payload.url || "/m" },
     }),
   )
 })
 
 self.addEventListener("notificationclick", event => {
   event.notification.close()
-  const target = event.notification.data?.url || "/whatsapp"
+  const target = event.notification.data?.url || "/m"
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(clients => {
       // Focus an existing tab rather than opening a second copy of the panel.

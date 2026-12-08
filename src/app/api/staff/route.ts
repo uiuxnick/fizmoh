@@ -12,9 +12,28 @@ const ROLES = ["SUPER_ADMIN", "OPS_ADMIN", "MANAGER", "FINANCE", "CHAT_AGENT", "
 /** Matches the cost used for the existing administrator account. */
 const BCRYPT_ROUNDS = 12
 
-export const GET = withErrors(async () => {
+export const GET = withErrors(async (request: NextRequest) => {
   const tenant = currentTenant()
   if (!tenant?.tenantId) return NextResponse.json({ error: "Workspace context required" }, { status: 401 })
+  const assignableOnly = new URL(request.url).searchParams.get("assignable") === "1"
+  if (assignableOnly) {
+    const members = await raw.tenantMember.findMany({
+      where: { tenantId: tenant.tenantId, staff: { isActive: true } },
+      select: {
+        role: true,
+        staff: { select: { id: true, name: true, role: true, isActive: true } },
+      },
+      orderBy: { invitedAt: "asc" },
+    })
+    return NextResponse.json({
+      staff: members.map((m) => ({
+        id: m.staff.id,
+        name: m.staff.name,
+        role: m.role || m.staff.role,
+        isActive: m.staff.isActive,
+      })),
+    })
+  }
   if (tenant.role && !["OWNER", "SUPER_ADMIN", "MANAGER", "PLATFORM"].includes(tenant.role)) {
     return NextResponse.json({ error: "Only workspace administrators can view staff" }, { status: 403 })
   }
