@@ -22,6 +22,7 @@ import {
 import { PwaLogin } from "./pwa-login"
 import { PwaChatThread } from "./pwa-chat-thread"
 import { PwaSplash } from "./pwa-splash"
+import { PwaRightPanel } from "./pwa-right-panel"
 
 function timeShort(iso: string | null | undefined) {
   if (!iso) return ""
@@ -417,16 +418,22 @@ export function PwaApp() {
 
       <div className="min-h-dvh md:h-dvh md:overflow-hidden flex flex-col md:flex-row bg-slate-50 text-slate-900 pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
         {/* Desktop / Laptop / Tablet Left Navigation Rail */}
-        <aside className="hidden md:flex md:w-[76px] lg:w-[84px] flex-col items-center justify-between py-4 bg-[#071511] text-slate-300 border-r border-emerald-950/60 shrink-0">
-          <div className="flex flex-col items-center gap-5 w-full">
-            <div
-              className="h-11 w-11 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center shadow-lg shadow-emerald-900/40"
-              title={`${workspaceName} · Fizmoh Chat`}
-            >
-              <MessageSquareText className="h-5 w-5" />
+        <aside className="hidden md:flex md:w-[76px] xl:w-[230px] flex-col justify-between py-4 px-2 xl:px-3 bg-[#071511] text-slate-300 border-r border-emerald-950/60 shrink-0">
+          <div className="flex flex-col items-center xl:items-stretch gap-5 w-full">
+            <div className="flex items-center justify-center xl:justify-start gap-2.5 px-1">
+              <div
+                className="h-10 w-10 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center shadow-lg shadow-emerald-900/40 shrink-0"
+                title={`${workspaceName} · Fizmoh Chat`}
+              >
+                <MessageSquareText className="h-5 w-5" />
+              </div>
+              <div className="hidden xl:block min-w-0">
+                <div className="text-sm font-bold text-white truncate">Fizmoh Chat</div>
+                <div className="text-[11px] text-emerald-300/80 truncate">{workspaceName}</div>
+              </div>
             </div>
 
-            <nav className="flex flex-col items-center gap-2 w-full px-2">
+            <nav className="flex flex-col items-center xl:items-stretch gap-1.5 w-full">
               {navItems.map((item) => {
                 const Icon = item.icon
                 const active = tab === item.key
@@ -435,42 +442,48 @@ export function PwaApp() {
                     key={item.key}
                     type="button"
                     onClick={() => setTab(item.key)}
-                    className={`relative w-full py-2.5 rounded-2xl flex flex-col items-center justify-center gap-1 transition-all duration-150 cursor-pointer ${
+                    className={`relative w-full py-2.5 xl:px-3 rounded-2xl flex flex-col xl:flex-row items-center justify-center xl:justify-between gap-1 xl:gap-2.5 transition-all duration-150 cursor-pointer ${
                       active
-                        ? "bg-emerald-600 text-white shadow-md shadow-emerald-950/40 scale-[1.02]"
+                        ? "bg-emerald-600 text-white shadow-md shadow-emerald-950/40"
                         : "text-slate-400 hover:text-white hover:bg-white/5"
                     }`}
                   >
-                    <div className="relative">
-                      <Icon className="h-5 w-5" />
-                      {item.badge > 0 && (
-                        <span className="absolute -top-1.5 -right-2.5 min-w-4 h-4 px-1 rounded-full bg-rose-500 text-white text-[9px] font-bold flex items-center justify-center">
-                          {item.badge > 99 ? "99+" : item.badge}
-                        </span>
-                      )}
+                    <div className="flex flex-col xl:flex-row items-center gap-1 xl:gap-2.5">
+                      <Icon className="h-5 w-5 shrink-0" />
+                      <span className="text-[10px] xl:text-xs font-semibold">{item.label}</span>
                     </div>
-                    <span className="text-[10px] font-semibold">{item.label}</span>
+                    {item.badge > 0 && (
+                      <span className="md:absolute md:top-1.5 md:right-2.5 xl:static min-w-4 h-4 px-1.5 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center">
+                        {item.badge > 99 ? "99+" : item.badge}
+                      </span>
+                    )}
                   </button>
                 )
               })}
             </nav>
           </div>
 
-          <div className="flex flex-col items-center gap-3">
+          <div className="flex flex-col items-center xl:items-stretch gap-2.5">
             <div
-              className="flex flex-col items-center gap-1"
+              className="flex items-center justify-center xl:justify-between gap-1.5 px-2.5 py-2 rounded-xl bg-white/5 border border-white/10"
               title={sseConnected ? "Real-time SSE Connected" : "Syncing"}
             >
-              <span className={`h-2.5 w-2.5 rounded-full ${sseConnected ? "bg-emerald-400 animate-pulse" : "bg-amber-400"}`} />
-              <span className="text-[9px] font-semibold text-slate-400">{sseConnected ? "Live" : "Sync"}</span>
+              <div className="flex items-center gap-2 min-w-0">
+                <span className={`h-2 w-2 rounded-full shrink-0 ${sseConnected ? "bg-emerald-400 animate-pulse" : "bg-amber-400"}`} />
+                <span className="hidden xl:inline text-xs font-semibold text-white truncate">{staff.name}</span>
+              </div>
+              <span className="hidden xl:inline text-[10px] font-semibold text-emerald-300">
+                {sseConnected ? "Live" : "Sync"}
+              </span>
             </div>
             <button
               type="button"
               onClick={handleLogout}
               title="Sign Out"
-              className="h-10 w-10 rounded-xl text-slate-400 hover:text-rose-300 hover:bg-rose-950/40 flex items-center justify-center transition-colors cursor-pointer"
+              className="h-10 w-full rounded-xl text-slate-400 hover:text-rose-300 hover:bg-rose-950/40 flex items-center justify-center xl:justify-start xl:px-3 gap-2 transition-colors cursor-pointer"
             >
-              <LogOut className="h-4 w-4" />
+              <LogOut className="h-4 w-4 shrink-0" />
+              <span className="hidden xl:inline text-xs font-semibold">Sign Out</span>
             </button>
           </div>
         </aside>
@@ -861,24 +874,42 @@ export function PwaApp() {
             </main>
           </div>
 
-          {/* Right Split-Pane Chat Thread for Tablet / Laptop / PC (md+) */}
+          {/* Right Split-Pane Chat Thread + CRM Context Panel for Tablet / Laptop / PC (md+) */}
           {tab === "chats" && (
-            <div className="hidden md:flex flex-1 h-full min-w-0 flex-col bg-[#f5f3ef]">
+            <div className="hidden md:flex flex-1 h-full min-w-0 bg-[#f5f3ef]">
               {selectedConversation ? (
-                <PwaChatThread
-                  embedded
-                  conversation={selectedConversation}
-                  staff={staff}
-                  canViewPhoneNumbers={canViewPhoneNumbers}
-                  labels={labels}
-                  staffList={staffList}
-                  onBack={() => setSelectedId(null)}
-                  onConversationUpdated={(id, patch) => {
-                    setConversations((prev) => prev.map((c) => (c.id === id ? { ...c, ...patch } : c)))
-                  }}
-                  onLabelCreated={(lbl) => setLabels((prev) => [lbl, ...prev])}
-                  refreshSignal={threadRefresh}
-                />
+                <>
+                  <div className="flex-1 min-w-0 h-full">
+                    <PwaChatThread
+                      embedded
+                      conversation={selectedConversation}
+                      staff={staff}
+                      canViewPhoneNumbers={canViewPhoneNumbers}
+                      labels={labels}
+                      staffList={staffList}
+                      onBack={() => setSelectedId(null)}
+                      onConversationUpdated={(id, patch) => {
+                        setConversations((prev) => prev.map((c) => (c.id === id ? { ...c, ...patch } : c)))
+                      }}
+                      onLabelCreated={(lbl) => setLabels((prev) => [lbl, ...prev])}
+                      refreshSignal={threadRefresh}
+                    />
+                  </div>
+                  <div className="hidden lg:block h-full">
+                    <PwaRightPanel
+                      conversation={selectedConversation}
+                      canViewPhoneNumbers={canViewPhoneNumbers}
+                      labels={labels}
+                      staffList={staffList}
+                      onUpdated={(patch) => {
+                        setConversations((prev) =>
+                          prev.map((c) => (c.id === selectedConversation.id ? { ...c, ...patch } : c)),
+                        )
+                      }}
+                      onLabelCreated={(lbl) => setLabels((prev) => [lbl, ...prev])}
+                    />
+                  </div>
+                </>
               ) : (
                 <div className="flex-1 flex flex-col items-center justify-center p-8 text-center animate-in fade-in duration-300">
                   <div className="h-20 w-20 rounded-3xl bg-emerald-600/10 border border-emerald-600/20 flex items-center justify-center mb-4">
