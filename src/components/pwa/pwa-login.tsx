@@ -238,9 +238,18 @@ export function PwaLogin({ onSuccess }: PwaLoginProps) {
             </form>
           )}
 
-          <div className="mt-5 pt-4 border-t border-slate-100 flex items-center justify-center gap-1.5 text-[11px] text-slate-500">
-            <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
-            <span>Secured by Fizmoh Cloud • Role &amp; Privacy Protected</span>
+          <div className="mt-5 pt-4 border-t border-slate-100 space-y-2 text-center">
+            <div className="flex items-center justify-center gap-1.5 text-[11px] text-slate-500">
+              <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
+              <span>Secured by Fizmoh Cloud • Role &amp; Privacy Protected</span>
+            </div>
+            <div className="flex items-center justify-center gap-3 text-[11px] text-slate-400">
+              <a href="/terms" target="_blank" rel="noreferrer" className="hover:text-emerald-700 underline underline-offset-2">Terms</a>
+              <span>•</span>
+              <a href="/privacy" target="_blank" rel="noreferrer" className="hover:text-emerald-700 underline underline-offset-2">Privacy</a>
+              <span>•</span>
+              <a href="/data-deletion" target="_blank" rel="noreferrer" className="hover:text-emerald-700 underline underline-offset-2">Data Deletion</a>
+            </div>
           </div>
         </div>
       </div>

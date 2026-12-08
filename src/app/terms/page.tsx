@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 /** The agreement with the businesses that use the platform. */
 export default function TermsPage() {
   return (
-    <LegalPage title="Terms of Service" updated="12 August 2026">
+    <LegalPage title="Terms of Service" updated="8 December 2026">
       <p>
         These terms apply between Fizmoh and the business using it. Creating a workspace accepts
         them. If you are accepting on behalf of a company, you are confirming you may.
@@ -18,10 +18,10 @@ export default function TermsPage() {
 
       <h2>What we provide</h2>
       <p>
-        Software for messaging customers on WhatsApp, taking bookings and payments, and
-        automating replies. We provide the software and keep it running. We are not a party to
-        anything you sell, and we do not handle your customers&rsquo; money — that goes to your
-        own merchant account, through your own gateway.
+        Software for messaging customers on WhatsApp, Instagram, and Facebook Messenger, taking
+        bookings and payments, and automating replies. We provide the software and keep it running.
+        We are not a party to anything you sell, and we do not handle your customers&rsquo; money —
+        that goes to your own merchant account, through your own gateway.
       </p>
 
       <h2>Your account</h2>
@@ -59,22 +59,23 @@ export default function TermsPage() {
       <h2>Availability</h2>
       <p>
         We aim to keep the service up and will say so honestly when it is not. We depend on
-        Meta&rsquo;s WhatsApp platform, on payment gateways and on hosting providers, and an
-        outage in any of them is an outage here. We do not promise uninterrupted service, and we
-        do not charge for a month we could not deliver.
+        Meta&rsquo;s platforms (WhatsApp, Instagram, and Messenger), on payment gateways and on
+        hosting providers, and an outage in any of them is an outage here. We do not promise
+        uninterrupted service, and we do not charge for a month we could not deliver.
       </p>
 
       <h2>Ending it</h2>
       <ul>
         <li><strong>You:</strong> stop paying, or ask us to close the workspace. Export first — after thirty days it is gone.</li>
-        <li><strong>Us:</strong> for a serious breach of the Acceptable Use Policy, for non-payment beyond the grace period, or where continuing would put the platform&rsquo;s WhatsApp access at risk for everybody else. Except where the law forbids it, you get notice and time to export.</li>
+        <li><strong>Us:</strong> for a serious breach of the Acceptable Use Policy, for non-payment beyond the grace period, or where continuing would put the platform&rsquo;s Meta API access at risk for everybody else. Except where the law forbids it, you get notice and time to export.</li>
       </ul>
 
       <h2>Liability</h2>
       <p>
         We are liable for what we get wrong, up to the amount you paid us in the twelve months
         before the problem. We are not liable for lost profits or lost business, for what you sent
-        your customers, or for a decision Meta made about your WhatsApp account. Nothing here
+        your customers, or for a decision Meta made about your WhatsApp, Instagram, or Facebook
+        account. Nothing here
         limits liability that cannot lawfully be limited.
       </p>
 

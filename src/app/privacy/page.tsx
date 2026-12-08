@@ -18,11 +18,11 @@ export const metadata: Metadata = {
  */
 export default function PrivacyPage() {
   return (
-    <LegalPage title="Privacy Policy" updated="12 August 2026">
+    <LegalPage title="Privacy Policy" updated="8 December 2026">
       <p>
-        Fizmoh is software that businesses use to talk to their customers on WhatsApp. That gives
-        us two quite different relationships with personal data, and this policy keeps them apart
-        because your rights depend on which one you are in.
+        Fizmoh is software that businesses use to talk to their customers on WhatsApp, Instagram,
+        and Facebook Messenger. That gives us two quite different relationships with personal data,
+        and this policy keeps them apart because your rights depend on which one you are in.
       </p>
 
       <h2>Two roles, plainly stated</h2>
@@ -50,15 +50,16 @@ export default function PrivacyPage() {
 
       <h2>What we hold on a business&rsquo;s behalf</h2>
       <p>
-        Whatever they put in: their customers&rsquo; names and phone numbers, the WhatsApp
-        conversations, orders, payments, files sent in a chat, and notes their staff write. We do
-        not sell it, mine it, or use it to train anything. We access it only to keep the service
-        running, to fix a fault we have been asked to fix, or where the law requires it.
+        Whatever they put in: their customers&rsquo; names, handles, and phone numbers, the
+        WhatsApp, Instagram, and Messenger conversations, orders, payments, files sent in a chat,
+        and notes their staff write. We do not sell it, mine it, or use it to train anything. We
+        access it only to keep the service running, to fix a fault we have been asked to fix, or
+        where the law requires it.
       </p>
 
       <h2>Who else sees it</h2>
       <ul>
-        <li><strong>Meta Platforms</strong> — messages go through the WhatsApp Business Platform, so Meta processes them to deliver them. Their handling is governed by their own terms.</li>
+        <li><strong>Meta Platforms</strong> — messages go through the WhatsApp Business Platform, Messenger Platform, and Instagram API, so Meta processes them to deliver them. Their handling is governed by their own terms.</li>
         <li><strong>The payment gateway</strong> — card details and the amount, so a payment can be taken. We receive the result, not the card.</li>
         <li><strong>Our hosting provider</strong> — the servers this runs on, located in the region stated in your agreement.</li>
         <li><strong>An AI provider</strong>, only where a business has switched AI replies on, and only the conversation being replied to. Not used to train their models.</li>
