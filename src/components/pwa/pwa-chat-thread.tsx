@@ -27,6 +27,7 @@ interface PwaChatThreadProps {
   onConversationUpdated: (id: string, patch: Partial<PwaConversation>) => void
   onLabelCreated: (label: PwaLabel) => void
   refreshSignal: number
+  embedded?: boolean
 }
 
 function formatTime(iso: string) {
@@ -62,6 +63,7 @@ export function PwaChatThread({
   onConversationUpdated,
   onLabelCreated,
   refreshSignal,
+  embedded = false,
 }: PwaChatThreadProps) {
   const [messages, setMessages] = useState<PwaMessage[]>([])
   const [loading, setLoading] = useState(true)
@@ -210,14 +212,20 @@ export function PwaChatThread({
   const activeLabels = parseLabelList(conversation.labels)
 
   return (
-    <div className="fixed inset-0 z-40 flex flex-col bg-[#f5f3ef] text-slate-900">
+    <div
+      className={
+        embedded
+          ? "h-full flex flex-col bg-[#f5f3ef] text-slate-900 animate-in fade-in duration-200"
+          : "fixed inset-0 z-40 flex flex-col bg-[#f5f3ef] text-slate-900 animate-in fade-in slide-in-from-right-4 duration-200"
+      }
+    >
       {/* Native Top Header */}
-      <header className="bg-white border-b border-slate-200 pt-[env(safe-area-inset-top)] shrink-0">
-        <div className="h-14 px-2 flex items-center gap-2">
+      <header className={`bg-white border-b border-slate-200 shrink-0 ${embedded ? "" : "pt-[env(safe-area-inset-top)]"}`}>
+        <div className="h-14 px-2 md:px-4 flex items-center gap-2">
           <button
             type="button"
             onClick={onBack}
-            className="h-10 w-10 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-700 shrink-0 cursor-pointer"
+            className={`${embedded ? "md:hidden" : ""} h-10 w-10 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-700 shrink-0 cursor-pointer`}
             aria-label="Back to chats"
           >
             <ArrowLeft className="h-5 w-5" />

@@ -1,0 +1,58 @@
+"use client"
+
+import { MessageSquareText, Sparkles } from "lucide-react"
+
+interface PwaSplashProps {
+  visible: boolean
+}
+
+export function PwaSplash({ visible }: PwaSplashProps) {
+  return (
+    <div
+      className={`fixed inset-0 z-[100] flex flex-col items-center justify-center bg-gradient-to-br from-[#061210] via-[#064e3b] to-[#047857] text-white transition-all duration-500 ease-out ${
+        visible ? "opacity-100 scale-100 pointer-events-auto" : "opacity-0 scale-105 pointer-events-none"
+      }`}
+    >
+      {/* Ambient background glow */}
+      <div className="absolute inset-0 overflow-hidden pointer-events-none">
+        <div className="absolute -top-24 -left-24 h-72 w-72 rounded-full bg-emerald-400/20 blur-3xl animate-pulse" />
+        <div className="absolute -bottom-24 -right-24 h-80 w-80 rounded-full bg-teal-300/15 blur-3xl animate-pulse" />
+      </div>
+
+      {/* Center Emblem */}
+      <div className="relative flex items-center justify-center mb-6">
+        <span className="absolute h-28 w-28 rounded-full border border-emerald-300/30 animate-ping [animation-duration:2.2s]" />
+        <span className="absolute h-24 w-24 rounded-full bg-emerald-400/20 animate-pulse" />
+        <div className="relative h-20 w-20 rounded-3xl bg-white/15 backdrop-blur-md border border-white/25 shadow-2xl flex items-center justify-center">
+          <MessageSquareText className="h-10 w-10 text-white drop-shadow" />
+        </div>
+      </div>
+
+      {/* Brand Title */}
+      <div className="relative text-center space-y-1.5">
+        <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-white/10 border border-white/15 text-[11px] font-semibold tracking-wide text-emerald-100 mb-1">
+          <Sparkles className="h-3 w-3 text-emerald-300" />
+          <span>Multi-Tenant SaaS Inbox</span>
+        </div>
+        <h1 className="text-3xl font-extrabold tracking-tight">Fizmoh Chat</h1>
+        <p className="text-xs text-emerald-100/80 font-medium">Real-time conversations · Everywhere</p>
+      </div>
+
+      {/* Animated Loading Bar */}
+      <div className="relative mt-8 w-44 h-1.5 rounded-full bg-white/15 overflow-hidden">
+        <div className="h-full w-1/2 rounded-full bg-gradient-to-r from-emerald-300 via-white to-teal-200 animate-[splashSlide_1.1s_ease-in-out_infinite]" />
+      </div>
+
+      <style jsx>{`
+        @keyframes splashSlide {
+          0% {
+            transform: translateX(-100%);
+          }
+          100% {
+            transform: translateX(220%);
+          }
+        }
+      `}</style>
+    </div>
+  )
+}
