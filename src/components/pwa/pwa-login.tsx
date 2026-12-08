@@ -94,7 +94,9 @@ export function PwaLogin({ onSuccess }: PwaLoginProps) {
         {/* Hero Card */}
         <div className="rounded-3xl bg-gradient-to-br from-[#064e3b] via-emerald-700 to-teal-800 p-6 text-white shadow-lg shadow-emerald-900/15 mb-5">
           <div className="flex items-center justify-between gap-3 mb-3.5">
-            <img src="/fizmoh-logo-light.png" alt="Fizmoh" className="h-9 w-auto object-contain" />
+            <div className="inline-flex items-center rounded-2xl bg-white px-3.5 py-1.5 shadow-sm">
+              <img src="/brand/fizmoh-mascot-logo.webp" alt="Fizmoh" className="h-11 w-auto object-contain" />
+            </div>
             <span className="px-2.5 py-1 rounded-full bg-white/15 backdrop-blur border border-white/20 text-[11px] font-semibold tracking-wide text-emerald-50">
               Inbox
             </span>

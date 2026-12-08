@@ -29,11 +29,15 @@ export function PwaSplash({ visible }: PwaSplashProps) {
       </div>
 
       {/* Brand Title */}
-      <div className="relative text-center space-y-2">
-        <img src="/fizmoh-logo-light.png" alt="Fizmoh" className="h-10 w-auto object-contain mx-auto" />
-        <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-white/10 border border-white/15 text-[11px] font-semibold tracking-wide text-emerald-100">
-          <Sparkles className="h-3 w-3 text-emerald-300" />
-          <span>Omnichannel Team Inbox</span>
+      <div className="relative text-center space-y-2.5">
+        <div className="inline-flex items-center rounded-2xl bg-white px-4 py-2 shadow-xl mx-auto">
+          <img src="/brand/fizmoh-mascot-logo.webp" alt="Fizmoh" className="h-12 w-auto object-contain" />
+        </div>
+        <div className="block">
+          <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-white/10 border border-white/15 text-[11px] font-semibold tracking-wide text-emerald-100">
+            <Sparkles className="h-3 w-3 text-emerald-300" />
+            <span>Omnichannel Team Inbox</span>
+          </div>
         </div>
         <p className="text-xs text-emerald-100/80 font-medium">WhatsApp · Instagram · Messenger · Web</p>
       </div>
