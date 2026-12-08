@@ -5,6 +5,7 @@ import { ADMIN_SLUGS } from "./src/lib/admin-routes";
 const nextConfig: NextConfig = {
   output: "standalone",
   outputFileTracingRoot: path.resolve(__dirname),
+  serverExternalPackages: ["nodemailer"],
   reactStrictMode: true,
   poweredByHeader: false,
   compress: true,

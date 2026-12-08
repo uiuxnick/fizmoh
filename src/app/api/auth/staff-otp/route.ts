@@ -98,10 +98,13 @@ export const POST = withErrors(async (request: NextRequest) => {
   }
 
   if (!delivered) {
-    return NextResponse.json({
-      sent: true,
-      message: `Sign-in code generated for ${staff.email || staff.phone}. (Code: ${code})`,
-    })
+    return NextResponse.json(
+      {
+        sent: false,
+        error: "Could not deliver verification code via email or WhatsApp. Please sign in with your password or contact support.",
+      },
+      { status: 503 },
+    )
   }
 
   const destination = staff.phone && staff.email

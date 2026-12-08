@@ -93,10 +93,11 @@ export async function sendEmail(message: EmailMessage): Promise<{ success: boole
     })
     const map = new Map(customSettings.map(s => [s.key, s.value]))
     if (map.get("smtp_host")) {
+      const { decryptSecret } = await import("@/lib/secret-box")
       host = map.get("smtp_host")!
       port = Number(map.get("smtp_port") || 587)
       user = map.get("smtp_user") || ""
-      pass = map.get("smtp_password") || ""
+      pass = decryptSecret(map.get("smtp_password") || "")
       from = map.get("smtp_from") || ""
       const selfSigned = (map.get("smtp_allow_self_signed") || "").toLowerCase().trim()
       lenient = selfSigned === "on" || selfSigned === "true"
