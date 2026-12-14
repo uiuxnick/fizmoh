@@ -24,6 +24,12 @@ import {
 } from "./types"
 import { PwaActionsSheet } from "./pwa-actions-sheet"
 import { PwaTrainSheet } from "./pwa-train-sheet"
+import {
+  formatChatDateDivider,
+  formatMessageDateTime,
+  formatMessageFullDateTime,
+  messageDayKey,
+} from "@/lib/chat-datetime"
 
 interface PwaChatThreadProps {
   conversation: PwaConversation
@@ -36,14 +42,6 @@ interface PwaChatThreadProps {
   onLabelCreated: (label: PwaLabel) => void
   refreshSignal: number
   embedded?: boolean
-}
-
-function formatTime(iso: string) {
-  try {
-    return new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
-  } catch {
-    return ""
-  }
 }
 
 export function PwaChatThread({
@@ -384,13 +382,27 @@ export function PwaChatThread({
         ) : messages.length === 0 ? (
           <div className="text-center text-xs text-slate-400 py-12">No messages yet</div>
         ) : (
-          messages.map((m) => {
+          messages.map((m, idx) => {
+            const dayKey = messageDayKey(m.createdAt)
+            const prevDayKey = idx > 0 ? messageDayKey(messages[idx - 1].createdAt) : ""
+            const showDayDivider = Boolean(dayKey && dayKey !== prevDayKey)
+            const dayDivider = showDayDivider ? (
+              <div className="flex justify-center my-2.5">
+                <span className="px-3 py-1 rounded-full bg-white/90 border border-slate-200 text-[11px] font-semibold text-slate-600 shadow-2xs">
+                  {formatChatDateDivider(m.createdAt)}
+                </span>
+              </div>
+            ) : null
+
             if (m.type === "SYSTEM_EVENT") {
               return (
-                <div key={m.id} className="flex justify-center my-2">
-                  <span className="text-[11px] text-slate-600 bg-white/90 border border-slate-200 rounded-full px-3 py-1 text-center max-w-[90%]">
-                    {m.content}
-                  </span>
+                <div key={m.id}>
+                  {dayDivider}
+                  <div className="flex justify-center my-2">
+                    <span className="text-[11px] text-slate-600 bg-white/90 border border-slate-200 rounded-full px-3 py-1 text-center max-w-[90%]">
+                      {m.content}
+                    </span>
+                  </div>
                 </div>
               )
             }
@@ -400,57 +412,63 @@ export function PwaChatThread({
             const deletedOnWa = Boolean(m.interactiveData && (m.interactiveData as any).deletedOnWhatsApp)
 
             return (
-              <div key={m.id} className={`flex ${outgoing || isNote ? "justify-end" : "justify-start"}`}>
-                <div
-                  className={`max-w-[82%] md:max-w-[68%] rounded-2xl px-3 py-2 shadow-2xs ${
-                    isNote
-                      ? "bg-amber-50 border border-amber-200 text-amber-950 rounded-br-sm"
-                      : outgoing
-                        ? "bg-emerald-600 text-white rounded-br-sm"
-                        : "bg-white border border-slate-200 text-slate-900 rounded-bl-sm"
-                  }`}
-                >
-                  {isNote && (
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-amber-700 mb-0.5">
-                      Internal Note {m.sender?.name ? `· ${m.sender.name}` : ""}
+              <div key={m.id}>
+                {dayDivider}
+                <div className={`flex ${outgoing || isNote ? "justify-end" : "justify-start"}`}>
+                  <div
+                    className={`max-w-[82%] md:max-w-[68%] rounded-2xl px-3 py-2 shadow-2xs ${
+                      isNote
+                        ? "bg-amber-50 border border-amber-200 text-amber-950 rounded-br-sm"
+                        : outgoing
+                          ? "bg-emerald-600 text-white rounded-br-sm"
+                          : "bg-white border border-slate-200 text-slate-900 rounded-bl-sm"
+                    }`}
+                  >
+                    {isNote && (
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-amber-700 mb-0.5">
+                        Internal Note {m.sender?.name ? `· ${m.sender.name}` : ""}
+                      </div>
+                    )}
+
+                    {hasMedia && m.mediaUrl && (
+                      <div className="mb-1.5 space-y-1">
+                        <MessageMedia url={m.mediaUrl} type={m.type} outgoing={outgoing} />
+                        {canTrainAi && (m.type === "IMAGE" || m.type === "DOCUMENT") && (
+                          <button
+                            type="button"
+                            disabled={ocrBusyId === m.id}
+                            onClick={() => runMessageOcr(m)}
+                            className={`inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full cursor-pointer ${
+                              outgoing
+                                ? "bg-white/15 text-white hover:bg-white/25"
+                                : "bg-purple-50 text-purple-700 border border-purple-200 hover:bg-purple-100"
+                            }`}
+                          >
+                            {ocrBusyId === m.id ? (
+                              <Loader2 className="h-2.5 w-2.5 animate-spin" />
+                            ) : (
+                              <FileScan className="h-2.5 w-2.5" />
+                            )}
+                            <span>OCR Read &amp; Train</span>
+                          </button>
+                        )}
+                      </div>
+                    )}
+
+                    {(!hasMedia || (m.caption && m.caption.trim()) || (m.content && !["[Image]", "[Video]", "[Voice note]", "[sticker]"].includes(m.content))) && (
+                      <p className="text-[13.5px] leading-snug whitespace-pre-wrap break-words">
+                        {m.caption || m.content}
+                      </p>
+                    )}
+
+                    <div
+                      title={formatMessageFullDateTime(m.createdAt)}
+                      className={`mt-1 flex items-center justify-end gap-1 text-[10px] ${outgoing ? "text-emerald-100" : "text-slate-400"}`}
+                    >
+                      {deletedOnWa && <span className="mr-1 font-semibold">Deleted on WA</span>}
+                      <span>{formatMessageDateTime(m.createdAt)}</span>
+                      {outgoing && (m.status === "READ" ? <CheckCheck className="h-3 w-3 text-sky-200" /> : <Check className="h-3 w-3" />)}
                     </div>
-                  )}
-
-                  {hasMedia && m.mediaUrl && (
-                    <div className="mb-1.5 space-y-1">
-                      <MessageMedia url={m.mediaUrl} type={m.type} outgoing={outgoing} />
-                      {canTrainAi && (m.type === "IMAGE" || m.type === "DOCUMENT") && (
-                        <button
-                          type="button"
-                          disabled={ocrBusyId === m.id}
-                          onClick={() => runMessageOcr(m)}
-                          className={`inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full cursor-pointer ${
-                            outgoing
-                              ? "bg-white/15 text-white hover:bg-white/25"
-                              : "bg-purple-50 text-purple-700 border border-purple-200 hover:bg-purple-100"
-                          }`}
-                        >
-                          {ocrBusyId === m.id ? (
-                            <Loader2 className="h-2.5 w-2.5 animate-spin" />
-                          ) : (
-                            <FileScan className="h-2.5 w-2.5" />
-                          )}
-                          <span>OCR Read &amp; Train</span>
-                        </button>
-                      )}
-                    </div>
-                  )}
-
-                  {(!hasMedia || (m.caption && m.caption.trim()) || (m.content && !["[Image]", "[Video]", "[Voice note]", "[sticker]"].includes(m.content))) && (
-                    <p className="text-[13.5px] leading-snug whitespace-pre-wrap break-words">
-                      {m.caption || m.content}
-                    </p>
-                  )}
-
-                  <div className={`mt-1 flex items-center justify-end gap-1 text-[10px] ${outgoing ? "text-emerald-100" : "text-slate-400"}`}>
-                    {deletedOnWa && <span className="mr-1 font-semibold">Deleted on WA</span>}
-                    <span>{formatTime(m.createdAt)}</span>
-                    {outgoing && (m.status === "READ" ? <CheckCheck className="h-3 w-3 text-sky-200" /> : <Check className="h-3 w-3" />)}
                   </div>
                 </div>
               </div>

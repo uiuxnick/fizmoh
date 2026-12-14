@@ -21,6 +21,12 @@ import {
   Eye, EyeOff, Layers, Users,
 } from "lucide-react"
 import { timeAgo } from "@/lib/helpers"
+import {
+  formatChatDateDivider,
+  formatMessageDateTime,
+  formatMessageFullDateTime,
+  messageDayKey,
+} from "@/lib/chat-datetime"
 import { useApp } from "@/lib/store"
 import { useRealtime } from "@/lib/use-realtime"
 import { LabelPicker, AssignPicker, CannedPicker, SnoozePicker, labelClass, parseLabels, AVAILABLE_LABELS } from "@/components/views/conversation-tools"
@@ -1416,19 +1422,36 @@ export default function InboxView() {
               ref={scrollRef}
               className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-3 bg-[#e5ddd5]/25 bg-[radial-gradient(#0000000a_1px,transparent_1px)] [background-size:16px_16px]"
             >
-              {timelineItems.map(item => {
+              {timelineItems.map((item, idx) => {
+                const dayKey = messageDayKey(item.createdAt)
+                const prevDayKey = idx > 0 ? messageDayKey(timelineItems[idx - 1].createdAt) : ""
+                const showDayDivider = Boolean(dayKey && dayKey !== prevDayKey)
+                const dayDivider = showDayDivider ? (
+                  <div key={`day-${dayKey}-${idx}`} className="flex justify-center my-2.5">
+                    <span className="px-3 py-1 rounded-full bg-white/95 border border-stone-200/80 text-[11px] font-semibold text-stone-600 shadow-2xs">
+                      {formatChatDateDivider(item.createdAt)}
+                    </span>
+                  </div>
+                ) : null
+
                 if (item._itemType === "note") {
                   return (
-                    <div key={`note-${item.id}`} className="flex justify-center my-2 animate-in fade-in-50 duration-150">
-                      <div className="max-w-[90%] sm:max-w-[78%] rounded-2xl px-4 py-2.5 bg-amber-50/95 border border-amber-300 text-amber-950 shadow-xs">
-                        <div className="flex items-center gap-1.5 text-[11px] font-bold text-amber-800 mb-1">
-                          <Lock className="h-3 w-3 text-amber-600 shrink-0" />
-                          <span>Internal Staff Note</span>
-                          <span className="text-amber-600/80 font-normal">· {item.staff?.name || "Staff"}</span>
-                        </div>
-                        <p className="text-xs sm:text-[13px] leading-relaxed whitespace-pre-wrap font-sans text-stone-800">{item.content}</p>
-                        <div className="text-[10px] text-amber-700/70 text-right mt-1 font-mono">
-                          {new Date(item.createdAt).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })}
+                    <div key={`note-${item.id}`}>
+                      {dayDivider}
+                      <div className="flex justify-center my-2 animate-in fade-in-50 duration-150">
+                        <div className="max-w-[90%] sm:max-w-[78%] rounded-2xl px-4 py-2.5 bg-amber-50/95 border border-amber-300 text-amber-950 shadow-xs">
+                          <div className="flex items-center gap-1.5 text-[11px] font-bold text-amber-800 mb-1">
+                            <Lock className="h-3 w-3 text-amber-600 shrink-0" />
+                            <span>Internal Staff Note</span>
+                            <span className="text-amber-600/80 font-normal">· {item.staff?.name || "Staff"}</span>
+                          </div>
+                          <p className="text-xs sm:text-[13px] leading-relaxed whitespace-pre-wrap font-sans text-stone-800">{item.content}</p>
+                          <div
+                            title={formatMessageFullDateTime(item.createdAt)}
+                            className="text-[10px] text-amber-700/70 text-right mt-1 font-mono"
+                          >
+                            {formatMessageDateTime(item.createdAt)}
+                          </div>
                         </div>
                       </div>
                     </div>
@@ -1437,7 +1460,7 @@ export default function InboxView() {
 
                 const m = item
                 const outgoing = m.direction !== "INBOUND"
-                const isBot = m.direction === "BOT"
+                const isBot = m.direction === "BOT" && !m.senderId // staff replies carry their sender
                 const isTemplate = m.type === "TEMPLATE" || Boolean(m.templateName)
                 const isCatalog = m.type === "CATALOG"
 
@@ -1475,7 +1498,9 @@ export default function InboxView() {
                 }
 
                 return (
-                  <div key={m.id} className={`flex ${outgoing ? "justify-end" : "justify-start"} animate-in fade-in-50 duration-150`}>
+                  <div key={m.id}>
+                    {dayDivider}
+                    <div className={`flex ${outgoing ? "justify-end" : "justify-start"} animate-in fade-in-50 duration-150`}>
                     <div
                       className={`max-w-[85%] sm:max-w-[72%] rounded-2xl px-4 py-2.5 shadow-xs relative transition-all ${
                         outgoing
@@ -1737,12 +1762,13 @@ export default function InboxView() {
 
                       {/* Timestamp & Read Receipts */}
                       <div
+                        title={formatMessageFullDateTime(m.createdAt)}
                         className={`text-[10px] mt-1.5 flex items-center gap-1.5 justify-end font-mono ${
                           outgoing ? "text-emerald-200/90" : "text-stone-400"
                         }`}
                       >
                         <span>
-                          {new Date(m.createdAt).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })}
+                          {formatMessageDateTime(m.createdAt)}
                         </span>
                         {outgoing && (
                           m.status === "READ" ? (
@@ -1757,6 +1783,7 @@ export default function InboxView() {
                         )}
                       </div>
                     </div>
+                  </div>
                   </div>
                 )
               })}
