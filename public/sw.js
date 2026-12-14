@@ -15,7 +15,7 @@
  */
 importScripts("https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.sw.js")
 
-const VERSION = "v4"
+const VERSION = "v5"
 const SHELL = `shell-${VERSION}`
 const SHELL_ASSETS = ["/icon-192.png", "/icon-512.png", "/manifest.webmanifest"]
 
