@@ -794,43 +794,57 @@ export async function verifyWebhookSignature(payload: string, signature: string)
  * session endpoint belongs to the app rather than the WhatsApp account, which
  * is why the app id is needed here and nowhere else.
  */
-export async function uploadTemplateMedia(imageUrl: string): Promise<{ success: boolean; handle?: string; error?: string }> {
+export async function uploadTemplateMedia(
+  mediaUrl: string,
+  expectedType: string = "IMAGE",
+): Promise<{ success: boolean; handle?: string; error?: string }> {
   const config = await getWhatsAppConfig()
-  const appId = process.env.WHATSAPP_APP_ID || ""
-  if (!appId) return { success: false, error: "WHATSAPP_APP_ID is not set — it is needed to upload template images" }
+  const { getConfigValue } = await import("@/lib/app-config")
+  const appId = process.env.WHATSAPP_APP_ID || (await getConfigValue("meta_app_id")) || ""
+  if (!appId) return { success: false, error: "WHATSAPP_APP_ID is not set — it is needed to upload template media" }
   if (!config.accessToken) return { success: false, error: "No WhatsApp access token" }
 
-  let resolvedUrl = imageUrl
+  const kind = expectedType.toUpperCase()
+  const maxBytes = kind === "VIDEO" ? 16 * 1024 * 1024 : kind === "DOCUMENT" ? 100 * 1024 * 1024 : 5 * 1024 * 1024
+  const maxMbLabel = kind === "VIDEO" ? "16 MB" : kind === "DOCUMENT" ? "100 MB" : "5 MB"
+
+  let resolvedUrl = mediaUrl
   if (resolvedUrl.startsWith("/")) {
     const base = process.env.NEXT_PUBLIC_APP_URL || "https://app.fizmoh.cloud"
     resolvedUrl = `${base.replace(/\/$/, "")}${resolvedUrl}`
   }
 
   let bytes: Buffer
-  let contentType = "image/jpeg"
+  let contentType = kind === "VIDEO" ? "video/mp4" : kind === "DOCUMENT" ? "application/pdf" : "image/jpeg"
   try {
-    const response = await fetch(resolvedUrl, { signal: AbortSignal.timeout(20_000) })
-    if (!response.ok) return { success: false, error: `Could not fetch the image (HTTP ${response.status})` }
-    contentType = response.headers.get("content-type")?.split(";")[0] || contentType
+    const response = await fetch(resolvedUrl, { signal: AbortSignal.timeout(60_000) })
+    if (!response.ok) return { success: false, error: `Could not fetch the ${kind.toLowerCase()} (HTTP ${response.status})` }
+    contentType = response.headers.get("content-type")?.split(";")[0]?.trim() || contentType
     bytes = Buffer.from(await response.arrayBuffer())
 
     /*
-     * A URL that does not resolve to an image usually returns the site's own
-     * HTML with a 200, and Meta accepts the upload without complaint — the
-     * template is then created with a page of markup where the photograph
-     * should be, and the failure only surfaces when a customer sees it.
+     * A URL that does not resolve to media usually returns the site's own
+     * HTML with a 200, and Meta accepts the upload without complaint — reject
+     * HTML and mismatched MIME types early with a clear error.
      */
-    if (!contentType.startsWith("image/")) {
+    if (contentType.startsWith("text/html")) {
+      return { success: false, error: `That URL returned ${contentType}, not a ${kind.toLowerCase()} file` }
+    }
+    if (kind === "IMAGE" && !contentType.startsWith("image/")) {
       return { success: false, error: `That URL returned ${contentType}, not an image` }
     }
+    if (kind === "VIDEO" && !contentType.startsWith("video/")) {
+      return { success: false, error: `That URL returned ${contentType}, not a video` }
+    }
   } catch (error) {
-    return { success: false, error: `Could not fetch the image: ${error instanceof Error ? error.message : "failed"}` }
+    return { success: false, error: `Could not fetch the ${kind.toLowerCase()}: ${error instanceof Error ? error.message : "failed"}` }
   }
 
-  // Meta rejects anything over 5 MB for a template example, with an error that
-  // does not mention the size.
-  if (bytes.length > 5 * 1024 * 1024) {
-    return { success: false, error: `That image is ${(bytes.length / 1024 / 1024).toFixed(1)} MB; the limit for a template image is 5 MB` }
+  if (bytes.length > maxBytes) {
+    return {
+      success: false,
+      error: `That ${kind.toLowerCase()} is ${(bytes.length / 1024 / 1024).toFixed(1)} MB; Meta's limit for a template ${kind.toLowerCase()} is ${maxMbLabel}`,
+    }
   }
 
   try {

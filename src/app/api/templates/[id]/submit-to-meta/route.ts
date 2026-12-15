@@ -84,11 +84,12 @@ export const POST = withErrors(async (request: NextRequest, { params }: { params
         components.push({ type: "HEADER", format: "TEXT", text: template.headerContent || "" })
       } else if (template.headerContent) {
         // A media header needs an example too, by the same rule as a card.
-        const uploaded = await uploadTemplateMedia(template.headerContent)
+        const uploaded = await uploadTemplateMedia(template.headerContent, template.headerType)
         if (!uploaded.success || !uploaded.handle) {
+          const reason = uploaded.error || "Upload failed"
           return NextResponse.json({
-            error: "Meta would not accept the header image",
-            problems: [uploaded.error || "Upload failed"],
+            error: `Meta would not accept the header ${template.headerType.toLowerCase()}: ${reason}`,
+            problems: [reason],
           }, { status: 400 })
         }
         components.push({

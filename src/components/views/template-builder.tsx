@@ -333,7 +333,11 @@ export function TemplateBuilder({
       if (submitToMeta && templateId) {
         const submit = await fetch(`/api/templates/${templateId}/submit-to-meta`, { method: "POST" })
         const submitData = await submit.json()
-        if (!submit.ok) throw new Error(submitData.error || "Meta rejected the submission")
+        if (!submit.ok) {
+          const detail = Array.isArray(submitData.problems) && submitData.problems[0] ? String(submitData.problems[0]) : ""
+          const msg = submitData.error || "Meta rejected the submission"
+          throw new Error(detail && !msg.includes(detail) ? `${msg} (${detail})` : msg)
+        }
         toast.success(
           submitData.simulation
             ? "Saved and marked pending (WhatsApp not configured)"
