@@ -434,12 +434,12 @@ function WhatsAppStatusCard() {
   const [health, setHealth] = useState<{ configured?: boolean; phoneNumber?: string | null; error?: string } | null>(null)
 
   useEffect(() => {
-    const check = () => fetch("/api/whatsapp/health")
+    const check = () => fetch("/api/whatsapp/health?summary=1")
       .then(r => r.json())
       .then(d => setHealth(d.whatsapp || {}))
       .catch(() => setHealth({ error: "Status unavailable" }))
     check()
-    const timer = setInterval(check, 120000)
+    const timer = setInterval(check, 600000)
     return () => clearInterval(timer)
   }, [])
 
