@@ -65,13 +65,27 @@ export const POST = withErrors(async (request: NextRequest) => {
 
   let delivered = false
 
-  // 1. If staff has a phone number, always attempt WhatsApp delivery
+  // 1. If staff has a phone number, send via approved AUTHENTICATION template
+  //    (required outside 24h session), falling back to freeform if needed.
   if (staff.phone) {
     try {
-      const { sendWhatsApp } = await import("@/lib/notifications")
-      const res = await sendWhatsApp({ to: staff.phone, body, allowOutsideSession: true })
-      if (res.success) delivered = true
-      else console.error("[STAFF_OTP] Email delivery failed:", res.error)
+      const { sendTemplateMessage } = await import("@/lib/whatsapp")
+      const tplRes = await sendTemplateMessage({
+        to: staff.phone,
+        templateName: "fizmoh_login_otp",
+        language: "en_US",
+        variables: [code],
+        buttonUrl: code,
+        buttonIndex: 0,
+      })
+      if (tplRes.success) {
+        delivered = true
+      } else {
+        const { sendWhatsApp } = await import("@/lib/notifications")
+        const res = await sendWhatsApp({ to: staff.phone, body, allowOutsideSession: true })
+        if (res.success) delivered = true
+        else console.error("[STAFF_OTP] WhatsApp delivery failed:", res.error || tplRes.error)
+      }
     } catch (e) {
       console.error("[STAFF_OTP] WhatsApp delivery error:", e)
     }
