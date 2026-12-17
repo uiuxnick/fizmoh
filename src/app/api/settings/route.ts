@@ -60,7 +60,7 @@ export const PUT = withErrors(async (request: NextRequest) => {
   const body = await request.json()
   const tenant = currentTenant()
   if (!tenant?.tenantId) return NextResponse.json({ error: "Workspace context required" }, { status: 401 })
-  if (tenant.role && !["OWNER", "SUPER_ADMIN", "MANAGER", "PLATFORM"].includes(tenant.role)) {
+  if (tenant.role && !["OWNER", "SUPER_ADMIN", "ADMIN", "MANAGER", "PLATFORM"].includes(tenant.role)) {
     return NextResponse.json({ error: "Only workspace administrators can update settings" }, { status: 403 })
   }
   const tenantId = tenant.tenantId || PLATFORM
@@ -205,7 +205,7 @@ export const PUT = withErrors(async (request: NextRequest) => {
       create: { tenantId, key, value: strValue, type },
     })
   }
-  await refreshAmwalPayConfig()
-  await refreshPaymobConfig()
+  await refreshAmwalPayConfig().catch(() => {})
+  await refreshPaymobConfig().catch(() => {})
   return NextResponse.json({ success: true })
 })

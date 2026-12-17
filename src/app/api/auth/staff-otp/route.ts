@@ -24,14 +24,15 @@ export const POST = withErrors(async (request: NextRequest) => {
 
   const inputStr = parsed.data.identifier.trim()
   const identifier = inputStr.toLowerCase()
-  const cleanDigits = inputStr.replace(/\D/g, "")
+  const isEmailInput = inputStr.includes("@")
+  const cleanDigits = isEmailInput ? "" : inputStr.replace(/\D/g, "")
 
   const staff = await raw.staff.findFirst({
     where: {
       isActive: true,
       OR: [
-        { email: identifier },
-        ...(cleanDigits ? [
+        { email: { equals: identifier, mode: "insensitive" } },
+        ...(cleanDigits.length >= 6 ? [
           { phone: { contains: cleanDigits } },
           { phone: `+${cleanDigits}` },
           { phone: cleanDigits },
@@ -70,6 +71,7 @@ export const POST = withErrors(async (request: NextRequest) => {
       const { sendWhatsApp } = await import("@/lib/notifications")
       const res = await sendWhatsApp({ to: staff.phone, body, allowOutsideSession: true })
       if (res.success) delivered = true
+      else console.error("[STAFF_OTP] Email delivery failed:", res.error)
     } catch (e) {
       console.error("[STAFF_OTP] WhatsApp delivery error:", e)
     }
@@ -92,6 +94,7 @@ export const POST = withErrors(async (request: NextRequest) => {
         text: body,
       })
       if (res.success) delivered = true
+      else console.error("[STAFF_OTP] Email delivery failed:", res.error)
     } catch (e) {
       console.error("[STAFF_OTP] Email delivery error:", e)
     }

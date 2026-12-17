@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { compare } from "bcryptjs"
-import { db } from "@/lib/db"
+import { raw } from "@/lib/db"
 import { setSessionCookie, signSession } from "@/lib/auth"
 import { checkSharedRateLimit as checkRateLimit, requestIp } from "@/lib/rate-limit"
 import { withErrors } from "@/lib/api-handler"
@@ -29,13 +29,14 @@ export const POST = withErrors(async (request: NextRequest) => {
   }
 
   const normalizedInput = rawId.toLowerCase()
-  const cleanDigits = rawId.replace(/\D/g, "")
-  const staff = await db.staff.findFirst({
+  const isEmailInput = rawId.includes("@")
+  const cleanDigits = isEmailInput ? "" : rawId.replace(/\D/g, "")
+  const candidates = await raw.staff.findMany({
     where: {
       isActive: true,
       OR: [
-        { email: normalizedInput },
-        ...(cleanDigits ? [
+        { email: { equals: normalizedInput, mode: "insensitive" } },
+        ...(cleanDigits.length >= 6 ? [
           { phone: { contains: cleanDigits } },
           { phone: `+${cleanDigits}` },
           { phone: cleanDigits },
@@ -43,11 +44,18 @@ export const POST = withErrors(async (request: NextRequest) => {
       ],
     },
   })
-  const passwordValid = staff?.passwordHash?.startsWith("$2")
-    ? await compare(password, staff.passwordHash).catch(() => false)
-    : false
 
-  if (!staff || !passwordValid) {
+  let staff: (typeof candidates)[number] | null = null
+  for (const candidate of candidates) {
+    if (!candidate.passwordHash?.startsWith("$2")) continue
+    const ok = await compare(password, candidate.passwordHash).catch(() => false)
+    if (ok) {
+      staff = candidate
+      break
+    }
+  }
+
+  if (!staff) {
     return NextResponse.json({ error: "Invalid credentials" }, { status: 401 })
   }
   if (!staff.isActive) {
