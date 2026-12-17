@@ -14,6 +14,7 @@ export function StorefrontCard() {
   const [copied, setCopied] = useState(false)
   const [isRestaurant, setIsRestaurant] = useState(false)
   const [isTraining, setIsTraining] = useState(false)
+  const [showStorefront, setShowStorefront] = useState(false)
 
   useEffect(() => {
     fetch("/api/workspaces", { headers: { Accept: "application/json" } })
@@ -32,11 +33,14 @@ export function StorefrontCard() {
       .then(f => {
         if (f?.restaurant) setIsRestaurant(true)
         if (f?.training) setIsTraining(true)
+        if (f?.tours || f?.restaurant || f?.training || f?.customer_site) {
+          setShowStorefront(true)
+        }
       })
       .catch(() => {})
   }, [])
 
-  if (!slug) return null
+  if (!slug || !showStorefront) return null
 
   // Built from the browser's own origin so it stays right on any deployment
   const origin = typeof window === "undefined" ? "" : window.location.origin
