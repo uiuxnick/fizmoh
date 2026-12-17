@@ -51,6 +51,7 @@ export function BillingSubscriptionsPanel() {
   const [selectedTenant, setSelectedTenant] = useState<TenantSubscription | null>(null)
   const [editPlanId, setEditPlanId] = useState("")
   const [editSubStatus, setEditSubStatus] = useState("")
+  const [editExpiresAt, setEditExpiresAt] = useState("")
   const [trialDaysToAdd, setTrialDaysToAdd] = useState(14)
   const [saving, setSaving] = useState(false)
 
@@ -95,8 +96,15 @@ export function BillingSubscriptionsPanel() {
     setSelectedTenant(t)
     const currentPlan = plans.find(p => p.name === t.plan)
     setEditPlanId(currentPlan?.id || plans[0]?.id || "")
-    setEditSubStatus(t.subscriptionStatus)
+    setEditSubStatus(t.subscriptionStatus === "INACTIVE" || t.subscriptionStatus === "NONE" ? "ACTIVE" : t.subscriptionStatus)
+    setEditExpiresAt(t.currentPeriodEnd ? new Date(t.currentPeriodEnd).toISOString().slice(0, 10) : "")
     setTrialDaysToAdd(14)
+  }
+
+  const addDaysPreset = (days: number) => {
+    const d = new Date()
+    d.setDate(d.getDate() + days)
+    setEditExpiresAt(d.toISOString().slice(0, 10))
   }
 
   const handleUpdateSubscription = async (e: React.FormEvent) => {
@@ -111,6 +119,7 @@ export function BillingSubscriptionsPanel() {
           action: "plan",
           planId: editPlanId,
           subscriptionStatus: editSubStatus,
+          expiresAt: editExpiresAt.trim() || null,
         }),
       })
       if (!res.ok) throw new Error(await errorFrom(res, "Failed to update subscription"))
@@ -339,6 +348,49 @@ export function BillingSubscriptionsPanel() {
                     <option value="CANCELLED">CANCELLED</option>
                   </select>
                 </div>
+              </div>
+
+              {/* Manual Subscription Expiry Date */}
+              <div className="p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-xs font-bold text-emerald-950 flex items-center gap-1.5">
+                    <Calendar className="h-3.5 w-3.5 text-emerald-700" /> Subscription Expiry Date
+                  </label>
+                  <div className="flex items-center gap-1">
+                    {[
+                      { label: "+30d", days: 30 },
+                      { label: "+90d", days: 90 },
+                      { label: "+1y", days: 365 },
+                    ].map(p => (
+                      <button
+                        key={p.label}
+                        type="button"
+                        onClick={() => addDaysPreset(p.days)}
+                        className="px-2 py-0.5 rounded-md bg-white border border-emerald-200 text-[10px] font-bold text-emerald-800 hover:bg-emerald-100 cursor-pointer"
+                      >
+                        {p.label}
+                      </button>
+                    ))}
+                    {editExpiresAt && (
+                      <button
+                        type="button"
+                        onClick={() => setEditExpiresAt("")}
+                        className="px-2 py-0.5 rounded-md bg-white border border-stone-200 text-[10px] font-semibold text-stone-500 hover:text-rose-600 cursor-pointer"
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <Input
+                  type="date"
+                  value={editExpiresAt}
+                  onChange={e => setEditExpiresAt(e.target.value)}
+                  className="h-9 text-xs bg-white font-medium"
+                />
+                <p className="text-[10px] text-emerald-800/80">
+                  Sets the exact expiration / renewal date for this manually assigned subscription.
+                </p>
               </div>
 
               {/* Trial Extension Helper */}

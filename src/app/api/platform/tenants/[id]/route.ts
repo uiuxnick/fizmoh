@@ -186,6 +186,20 @@ export const PATCH = withErrors(async (
       nextStatus = candidate
     }
 
+    let nextPeriodEnd: Date | null | undefined = undefined
+    if (body.expiresAt === null || body.expiresAt === "") {
+      nextPeriodEnd = null
+    } else if (typeof body.expiresAt === "string" && body.expiresAt.trim()) {
+      const rawDate = body.expiresAt.trim()
+      const parsed = /^\d{4}-\d{2}-\d{2}$/.test(rawDate)
+        ? new Date(`${rawDate}T23:59:59.999Z`)
+        : new Date(rawDate)
+      if (Number.isNaN(parsed.getTime())) {
+        return NextResponse.json({ error: "Invalid subscription expiry date" }, { status: 400 })
+      }
+      nextPeriodEnd = parsed
+    }
+
     const existing = await raw.subscription.findFirst({
       where: { tenantId: id },
       orderBy: { createdAt: "desc" },
@@ -193,12 +207,28 @@ export const PATCH = withErrors(async (
     if (existing) {
       await raw.subscription.update({
         where: { id: existing.id },
-        data: { planId: plan.id, ...(nextStatus ? { status: nextStatus } : {}) },
+        data: {
+          planId: plan.id,
+          ...(nextStatus ? { status: nextStatus } : {}),
+          ...(nextPeriodEnd !== undefined ? { currentPeriodEnd: nextPeriodEnd } : {}),
+        },
       })
     } else {
       await raw.subscription.create({
-        data: { tenantId: id, planId: plan.id, status: nextStatus || "TRIALING", period: "MONTHLY" },
+        data: {
+          tenantId: id,
+          planId: plan.id,
+          status: nextStatus || "ACTIVE",
+          period: "MONTHLY",
+          ...(nextPeriodEnd !== undefined ? { currentPeriodEnd: nextPeriodEnd } : {}),
+        },
       })
+    }
+    if (nextPeriodEnd !== undefined && (nextStatus === "TRIALING" || existing?.status === "TRIALING")) {
+      await raw.tenant.update({
+        where: { id },
+        data: { trialEndsAt: nextPeriodEnd },
+      }).catch(() => {})
     }
     await raw.platformAuditEvent.create({
       data: {
@@ -207,8 +237,13 @@ export const PATCH = withErrors(async (
         action: "ASSIGN_PLAN",
         entity: "PLAN",
         entityId: plan.id,
-        before: { status: existing?.status ?? null } as any,
-        after: { planId: plan.id, planName: plan.name, status: nextStatus ?? existing?.status ?? "TRIALING" } as any,
+        before: { status: existing?.status ?? null, currentPeriodEnd: existing?.currentPeriodEnd ?? null } as any,
+        after: {
+          planId: plan.id,
+          planName: plan.name,
+          status: nextStatus ?? existing?.status ?? "ACTIVE",
+          currentPeriodEnd: nextPeriodEnd !== undefined ? nextPeriodEnd : existing?.currentPeriodEnd ?? null,
+        } as any,
         reason: `Assigned plan ${plan.name} to workspace ${tenant.name}`,
       },
     })
