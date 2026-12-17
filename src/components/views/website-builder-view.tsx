@@ -1245,7 +1245,7 @@ export default function WebsiteBuilderView() {
   // New page form state
   const [newPageTitle, setNewPageTitle] = useState("")
   const [newPageSlug, setNewPageSlug] = useState("")
-  const [newPageTemplate, setNewPageTemplate] = useState<"blank" | "about" | "services" | "contact" | "sale">("blank")
+  const [newPageTemplate, setNewPageTemplate] = useState<"blank" | "about" | "services" | "contact" | "sale" | "saas" | "clinic">("blank")
 
   // Page settings form state
   const [editPageTitle, setEditPageTitle] = useState("")
@@ -1261,7 +1261,7 @@ export default function WebsiteBuilderView() {
   const [publishing, setPublishing] = useState(false)
   const [publishedAt, setPublishedAt] = useState<string | null>(null)
   const [loaded, setLoaded] = useState(false)
-  const [tenantSlug, setTenantSlug] = useState<string>("oman-adventures")
+  const [tenantSlug, setTenantSlug] = useState<string>("my-business")
 
   // ── Custom Domain State
   const [customDomain, setCustomDomain] = useState<string>("")
@@ -1302,11 +1302,12 @@ export default function WebsiteBuilderView() {
     setSavingDomain(true)
     try {
       const res = await fetch("/api/settings", {
-        method: "POST",
+        method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ custom_domain: domainInput.trim() }),
       })
-      if (!res.ok) throw new Error("Failed to save domain")
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data.error || "Failed to save domain")
       setCustomDomain(domainInput.trim())
       toast.success("Custom domain saved successfully!")
     } catch (err: any) {
@@ -1341,39 +1342,56 @@ export default function WebsiteBuilderView() {
     let tplElements: BuilderElement[] = []
     if (newPageTemplate === "about") {
       tplElements = [
-        { id: uid(), type: "navbar", props: { logo: "About Us", links: "Home|About|Services|Contact", ctaText: "Book Now" } },
-        { id: uid(), type: "hero-banner", props: { heading: "Our Heritage & Mission", subtext: "Driven by passion for authentic Omani hospitality and world-class excursions.", buttonText: "Chat on WhatsApp", minHeight: "420" } },
-        { id: uid(), type: "feature-box", props: { icon: "🐪", heading: "Authentic Local Guides", text: "Certified local experts with intimate knowledge of Oman's hidden canyons and dunes." } },
-        { id: uid(), type: "stat-counter", props: { value: "10,000+", label: "Happy Guests Welcomed" } },
-        { id: uid(), type: "team-member", props: { name: "Rashid Al-Busaidi", role: "Head of Expeditions", bio: "15+ years leading premier desert and mountain treks." } },
-        { id: uid(), type: "testimonials-slider", props: { heading: "What Our Guests Say", layout: "slider" } },
+        { id: uid(), type: "navbar", props: { logo: "About Us", links: "Home|About|Services|Contact", ctaText: "Get Started" } },
+        { id: uid(), type: "hero-banner", props: { heading: "Our Story & Mission", subtext: "Delivering modern solutions, responsive service, and trusted results for every customer.", buttonText: "Chat on WhatsApp", minHeight: "420" } },
+        { id: uid(), type: "feature-box", props: { icon: "✨", heading: "Dedicated Specialists", text: "Experienced professionals committed to quality, speed, and personalized support." } },
+        { id: uid(), type: "stat-counter", props: { value: "5,000+", label: "Happy Clients Served" } },
+        { id: uid(), type: "team-member", props: { name: "Leadership Team", role: "Operations & Client Success", bio: "Focused on seamless customer experiences from first inquiry to delivery." } },
+        { id: uid(), type: "testimonials-slider", props: { heading: "What Our Clients Say", layout: "slider" } },
         { id: uid(), type: "whatsapp-cta", props: { text: "Connect with Our Team" } },
       ]
     } else if (newPageTemplate === "services") {
       tplElements = [
-        { id: uid(), type: "navbar", props: { logo: "Services", links: "Home|About|Services|Contact", ctaText: "Book Now" } },
-        { id: uid(), type: "subheading", props: { text: "Our Signature Excursions & Services", size: "3xl", align: "center" } },
+        { id: uid(), type: "navbar", props: { logo: "Services", links: "Home|About|Services|Contact", ctaText: "Get Quote" } },
+        { id: uid(), type: "subheading", props: { text: "Our Services & Packages", size: "3xl", align: "center" } },
         { id: uid(), type: "product-grid", props: { columns: "3", showFilter: true } },
-        { id: uid(), type: "cta-multi", props: { heading: "Need a Tailored Itinerary?", primaryText: "Chat on WhatsApp", secondaryText: "View Packages" } },
+        { id: uid(), type: "cta-multi", props: { heading: "Need a Custom Solution?", primaryText: "Chat on WhatsApp", secondaryText: "View Packages" } },
         { id: uid(), type: "faq-accordion", props: { heading: "Frequently Asked Questions", showSearch: true } },
       ]
     } else if (newPageTemplate === "contact") {
       tplElements = [
-        { id: uid(), type: "navbar", props: { logo: "Contact Us", links: "Home|About|Services|Contact", ctaText: "Book Now" } },
-        { id: uid(), type: "heading", props: { text: "Get in Touch With Our Concierge", align: "center" } },
-        { id: uid(), type: "contact-info", props: { phone: "+968 9000 0000", email: "info@omanadventures.com", address: "Muscat, Sultanate of Oman" } },
-        { id: uid(), type: "business-hours", props: { hours: "Mon-Fri: 8am - 8pm\nSat-Sun: 9am - 6pm" } },
-        { id: uid(), type: "custom-form", props: { heading: "Send an Inquiry", fields: "Full Name,WhatsApp Phone,Date,Guests,Notes" } },
+        { id: uid(), type: "navbar", props: { logo: "Contact Us", links: "Home|About|Services|Contact", ctaText: "Chat Now" } },
+        { id: uid(), type: "heading", props: { text: "Get in Touch With Our Team", align: "center" } },
+        { id: uid(), type: "contact-info", props: { phone: "+968 9000 0000", email: "hello@yourcompany.com", address: "Muscat, Sultanate of Oman" } },
+        { id: uid(), type: "business-hours", props: { hours: "Sun-Thu: 8am - 6pm\nSat: 9am - 2pm" } },
+        { id: uid(), type: "custom-form", props: { heading: "Send an Inquiry", fields: "Full Name,WhatsApp Phone,Email,Subject,Message" } },
         { id: uid(), type: "whatsapp-cta", props: { text: "Chat on WhatsApp" } },
       ]
     } else if (newPageTemplate === "sale") {
       tplElements = [
-        { id: uid(), type: "promo-badge", props: { text: "FLASH PROMOTION — 30% OFF", color: "#DC2626" } },
-        { id: uid(), type: "countdown-sale", props: { heading: "🔥 Flash Sale Ending Soon", discountBadge: "SAVE 30% TODAY" } },
-        { id: uid(), type: "video-hero", props: { heading: "Unforgettable Expeditions at 30% Off", primaryBtnText: "Claim Deal on WhatsApp" } },
-        { id: uid(), type: "product-carousel", props: { heading: "Promotional Packages", autoPlay: true } },
+        { id: uid(), type: "promo-badge", props: { text: "LIMITED OFFER — 30% OFF", color: "#DC2626" } },
+        { id: uid(), type: "countdown-sale", props: { heading: "🔥 Special Offer Ending Soon", discountBadge: "SAVE 30% TODAY" } },
+        { id: uid(), type: "video-hero", props: { heading: "Exclusive Offer — Save 30% Today", primaryBtnText: "Claim Deal on WhatsApp" } },
+        { id: uid(), type: "product-carousel", props: { heading: "Featured Offers", autoPlay: true } },
         { id: uid(), type: "testimonials-slider", props: { heading: "Client Reviews", layout: "slider" } },
-        { id: uid(), type: "whatsapp-cta", props: { text: "Book with Promo Code" } },
+        { id: uid(), type: "whatsapp-cta", props: { text: "Claim Offer on WhatsApp" } },
+      ]
+    } else if (newPageTemplate === "saas") {
+      tplElements = [
+        { id: uid(), type: "navbar", props: { logo: "Our Brand", links: "Features|Solutions|Pricing|Contact", ctaText: "Book Demo" } },
+        { id: uid(), type: "hero-banner", props: { heading: "Grow Faster With Smart Automation", subtext: "Capture leads, automate replies on WhatsApp, and convert visitors into paying customers.", buttonText: "Chat on WhatsApp", minHeight: "460" } },
+        { id: uid(), type: "stat-counter", props: { value: "99.9%", label: "Uptime & Instant Response" } },
+        { id: uid(), type: "feature-box", props: { icon: "⚡", heading: "Instant WhatsApp Lead Capture", text: "Every inquiry goes straight to your team inbox and CRM with automated follow-ups." } },
+        { id: uid(), type: "faq-accordion", props: { heading: "Common Questions", showSearch: true } },
+        { id: uid(), type: "whatsapp-cta", props: { text: "Start Conversation on WhatsApp" } },
+      ]
+    } else if (newPageTemplate === "clinic") {
+      tplElements = [
+        { id: uid(), type: "navbar", props: { logo: "Care Center", links: "Specialists|Services|Hours|Book", ctaText: "Book Visit" } },
+        { id: uid(), type: "hero-banner", props: { heading: "Trusted Care & Instant Appointments", subtext: "Book consultations with our specialists in seconds and receive instant WhatsApp confirmation.", buttonText: "Book via WhatsApp", minHeight: "420" } },
+        { id: uid(), type: "team-member", props: { name: "Lead Specialist", role: "Medical & Consultation Team", bio: "Experienced care tailored to every patient." } },
+        { id: uid(), type: "business-hours", props: { hours: "Sun-Thu: 8am - 8pm\nSat: 9am - 5pm" } },
+        { id: uid(), type: "custom-form", props: { heading: "Request Appointment", fields: "Patient Name,WhatsApp Phone,Preferred Date,Department,Notes" } },
       ]
     }
 
@@ -1563,9 +1581,11 @@ export default function WebsiteBuilderView() {
     fetch("/api/settings")
       .then(r => r.json())
       .then(d => {
-        if (d.tenant_slug || d.slug) setTenantSlug(d.tenant_slug || d.slug)
-        if (d.custom_domain || d.customDomain) {
-          const dom = d.custom_domain || d.customDomain
+        const s = d.settings || d
+        const slug = s.workspace_slug || s.tenant_slug || s.slug
+        if (slug) setTenantSlug(slug)
+        const dom = s.custom_domain || s.customDomain
+        if (dom) {
           setCustomDomain(dom)
           setDomainInput(dom)
         }
@@ -2338,10 +2358,12 @@ export default function WebsiteBuilderView() {
               <div className="grid grid-cols-2 gap-2">
                 {[
                   { id: "blank", label: "📄 Blank Canvas", desc: "Start completely empty" },
+                  { id: "saas", label: "🚀 Business & Agency", desc: "Hero, features, stats & WhatsApp CTA" },
+                  { id: "clinic", label: "🏥 Clinic & Booking", desc: "Specialists, hours & appointment form" },
                   { id: "about", label: "🏛️ About Us", desc: "Story, team, reviews & stats" },
-                  { id: "services", label: "🎒 Services & Catalog", desc: "Product grid & FAQ" },
-                  { id: "contact", label: "📍 Contact & Booking", desc: "Form, hours & map" },
-                  { id: "sale", label: "🔥 Flash Sale Promo", desc: "Countdown sale & video hero" },
+                  { id: "services", label: "🛍️ Services & Catalog", desc: "Product grid & FAQ" },
+                  { id: "contact", label: "📍 Contact & Inquiry", desc: "Form, hours & WhatsApp" },
+                  { id: "sale", label: "🔥 Promo & Offer", desc: "Countdown sale & video hero" },
                 ].map((tpl) => (
                   <button
                     key={tpl.id}

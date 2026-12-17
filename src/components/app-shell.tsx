@@ -654,6 +654,7 @@ function SidebarContent({
         if (i.key === "platform") return false
         if (!canAccessView(staffUser, i.key)) return false
         if (i.key === "whatsapp-groups" && !groupsEnabled) return false
+        if (i.key === "customer-site" && !features?.tours && !features?.restaurant) return false
         if (features?.corporate) {
           // Corporate Addon: hide customer website and tour-centric views
           if (i.key === "customer-site") return false
