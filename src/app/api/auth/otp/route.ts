@@ -57,11 +57,32 @@ export const POST = withErrors(async (request: NextRequest) => {
     create: { key: `otp_${phone}`, value: record, type: "JSON", category: "AUTH" },
   })
 
-  const { sendWhatsApp } = await import("@/lib/notifications")
-  const sent = await sendWhatsApp({
+  const { sendTemplateMessage } = await import("@/lib/whatsapp")
+  let sent = await sendTemplateMessage({
     to: phone,
-    body: `Your ${await businessName()} verification code is: ${otp}\n\nThis code expires in 5 minutes. Do not share it with anyone.`,
+    templateName: "fizmoh_account_otp",
+    language: "en_US",
+    variables: [otp],
+    buttonUrl: otp,
+    buttonIndex: 0,
   })
+  if (!sent.success) {
+    sent = await sendTemplateMessage({
+      to: phone,
+      templateName: "fizmoh_login_otp",
+      language: "en_US",
+      variables: [otp],
+      buttonUrl: otp,
+      buttonIndex: 0,
+    })
+  }
+  if (!sent.success) {
+    const { sendWhatsApp } = await import("@/lib/notifications")
+    sent = await sendWhatsApp({
+      to: phone,
+      body: `Your ${await businessName()} verification code is: ${otp}\n\nThis code expires in 5 minutes. Do not share it with anyone.`,
+    })
+  }
   if (!sent.success) {
     await db.systemSetting.deleteMany({ where: { key: `otp_${phone}` } }).catch(() => {})
     return NextResponse.json({ error: "OTP delivery is temporarily unavailable" }, { status: 503 })
