@@ -68,3 +68,20 @@ export function formatMessageFullDateTime(input: string | Date): string {
     second: "2-digit",
   })
 }
+
+/** Live 24h WhatsApp customer-care window countdown label + urgency flag (< 2h). */
+export function formatSessionCountdown(expiresAt?: string | Date | null): {
+  open: boolean
+  urgent: boolean
+  label: string
+} {
+  const d = expiresAt ? toDate(expiresAt) : null
+  if (!d) return { open: false, urgent: false, label: "Template required" }
+  const ms = d.getTime() - Date.now()
+  if (ms <= 0) return { open: false, urgent: false, label: "Template required" }
+  const totalMins = Math.max(1, Math.floor(ms / 60_000))
+  const hours = Math.floor(totalMins / 60)
+  const mins = totalMins % 60
+  const label = hours > 0 ? `${hours}h ${mins}m left` : `${mins}m left`
+  return { open: true, urgent: ms < 2 * 3_600_000, label }
+}

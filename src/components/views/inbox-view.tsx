@@ -25,6 +25,7 @@ import {
   formatChatDateDivider,
   formatMessageDateTime,
   formatMessageFullDateTime,
+  formatSessionCountdown,
   messageDayKey,
 } from "@/lib/chat-datetime"
 import { useApp } from "@/lib/store"
@@ -1282,18 +1283,26 @@ export default function InboxView() {
                         )}
                       </span>
                     )}
-                    {(!selected.channel || selected.channel === "WHATSAPP") && (
-                      session?.open ? (
-                        <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.2 rounded border border-emerald-200/70">
-                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                          24h window open ({session.hoursLeft}h left)
+                    {(!selected.channel || selected.channel === "WHATSAPP") && (() => {
+                      const cd = formatSessionCountdown(session?.expiresAt ?? (selected as any).sessionExpiresAt)
+                      const open = cd.open || Boolean(session?.open)
+                      return open ? (
+                        <span
+                          className={`inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.2 rounded border ${
+                            cd.urgent
+                              ? "text-amber-800 bg-amber-50 border-amber-300"
+                              : "text-emerald-700 bg-emerald-50 border-emerald-200/70"
+                          }`}
+                        >
+                          <span className={`h-1.5 w-1.5 rounded-full animate-pulse ${cd.urgent ? "bg-amber-500" : "bg-emerald-500"}`} />
+                          24h window open ({cd.open ? cd.label : `${session?.hoursLeft ?? 0}h left`})
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-700 bg-amber-50 px-1.5 py-0.2 rounded border border-amber-200/70">
                           Template window required
                         </span>
                       )
-                    )}
+                    })()}
                   </div>
                   {(() => {
                     const activeLabels = Array.from(new Set([
@@ -1555,8 +1564,62 @@ export default function InboxView() {
 
                       {/* Media Rendering */}
                       {m.mediaUrl ? (
-                        <div className="mb-1.5 rounded-xl overflow-hidden">
-                          <MessageMedia url={m.mediaUrl} type={m.type} outgoing={outgoing} />
+                        <div className="mb-1.5 space-y-1.5">
+                          <div className="rounded-xl overflow-hidden">
+                            <MessageMedia url={m.mediaUrl} type={m.type} outgoing={outgoing} />
+                          </div>
+                          {(m.type === "AUDIO" || m.type === "VOICE") && (
+                            (m.interactiveData as any)?.transcript ? (
+                              <div
+                                className={`text-[11px] leading-snug rounded-lg px-2.5 py-1.5 border ${
+                                  outgoing
+                                    ? "bg-white/10 border-white/20 text-emerald-50"
+                                    : "bg-stone-50 border-stone-200 text-stone-700"
+                                }`}
+                              >
+                                <span className="font-semibold">AI Transcript: </span>
+                                <span>{(m.interactiveData as any).transcript}</span>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  if (!selected) return
+                                  toast.loading("Transcribing voice note...", { id: `tr-${m.id}` })
+                                  try {
+                                    const res = await fetch(`/api/conversations/${selected.id}/transcribe`, {
+                                      method: "POST",
+                                      headers: { "Content-Type": "application/json" },
+                                      body: JSON.stringify({ messageId: m.id }),
+                                    })
+                                    const data = await res.json().catch(() => ({}))
+                                    if (!res.ok || !data.transcript) {
+                                      toast.error(data.error || "Could not transcribe", { id: `tr-${m.id}` })
+                                      return
+                                    }
+                                    toast.success("Transcribed", { id: `tr-${m.id}` })
+                                    setMessages(prev =>
+                                      prev.map(row =>
+                                        row.id === m.id
+                                          ? { ...row, interactiveData: { ...(row.interactiveData || {}), transcript: data.transcript } }
+                                          : row,
+                                      ),
+                                    )
+                                  } catch {
+                                    toast.error("Transcription failed", { id: `tr-${m.id}` })
+                                  }
+                                }}
+                                className={`inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full cursor-pointer ${
+                                  outgoing
+                                    ? "bg-white/15 text-white hover:bg-white/25"
+                                    : "bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100"
+                                }`}
+                              >
+                                <Sparkles className="h-2.5 w-2.5" />
+                                <span>Transcribe (AI)</span>
+                              </button>
+                            )
+                          )}
                         </div>
                       ) : displayText.trim().toLowerCase() === "[unsupported]" || m.type === "UNSUPPORTED" ? (
                         <div className="flex items-start gap-2.5 py-1 px-1 my-0.5 text-xs text-stone-600">

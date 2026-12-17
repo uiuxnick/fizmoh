@@ -28,6 +28,7 @@ import {
   formatChatDateDivider,
   formatMessageDateTime,
   formatMessageFullDateTime,
+  formatSessionCountdown,
   messageDayKey,
 } from "@/lib/chat-datetime"
 
@@ -70,7 +71,8 @@ export function PwaChatThread({
   const [ocrDraftText, setOcrDraftText] = useState("")
   const [ocrDraftTitle, setOcrDraftTitle] = useState("")
   const [ocrBusyId, setOcrBusyId] = useState<string | null>(null)
-  const [serverSession, setServerSession] = useState<{ open: boolean; hoursLeft: number } | null>(null)
+  const [transcribingId, setTranscribingId] = useState<string | null>(null)
+  const [serverSession, setServerSession] = useState<{ open: boolean; hoursLeft: number; expiresAt?: string | null } | null>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
 
   const displayName =
@@ -100,7 +102,7 @@ export function PwaChatThread({
       const res = await fetch(`/api/conversations/${conversation.id}/messages`, { cache: "no-store" })
       const d = await res.json().catch(() => ({}))
       if (d.session && typeof d.session.open === "boolean") {
-        setServerSession({ open: d.session.open, hoursLeft: Number(d.session.hoursLeft || 0) })
+        setServerSession({ open: d.session.open, hoursLeft: Number(d.session.hoursLeft || 0), expiresAt: d.session.expiresAt ?? null })
       }
       const list: PwaMessage[] = Array.isArray(d.conversation?.messages)
         ? d.conversation.messages
@@ -251,6 +253,34 @@ export function PwaChatThread({
     }
   }
 
+  async function transcribeVoiceNote(m: PwaMessage) {
+    if (!m.mediaUrl || transcribingId) return
+    setTranscribingId(m.id)
+    try {
+      const res = await fetch(`/api/conversations/${conversation.id}/transcribe`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messageId: m.id }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok || !data.transcript) {
+        toast.error(data.error || "Could not transcribe voice note")
+        return
+      }
+      setMessages((prev) =>
+        prev.map((row) =>
+          row.id === m.id
+            ? { ...row, interactiveData: { ...(row.interactiveData || {}), transcript: data.transcript } }
+            : row,
+        ),
+      )
+    } catch {
+      toast.error("Transcription failed")
+    } finally {
+      setTranscribingId(null)
+    }
+  }
+
   return (
     <div
       className={
@@ -276,24 +306,30 @@ export function PwaChatThread({
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-1.5">
               <span className="text-sm font-bold text-slate-900 truncate">{displayName}</span>
-              {isWhatsApp && (
-                <span
-                  className={`inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0 ${
-                    sessionOpen
-                      ? "bg-emerald-50 text-emerald-700 border border-emerald-200/80"
-                      : "bg-amber-50 text-amber-700 border border-amber-200/80"
-                  }`}
-                >
-                  {sessionOpen ? (
-                    <>
-                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                      <span>24h ({activeSession.hoursLeft}h left)</span>
-                    </>
-                  ) : (
-                    <span>Template required</span>
-                  )}
-                </span>
-              )}
+              {isWhatsApp && (() => {
+                const cd = formatSessionCountdown(serverSession?.expiresAt ?? conversation.sessionExpiresAt)
+                const open = cd.open || sessionOpen
+                return (
+                  <span
+                    className={`inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0 ${
+                      !open
+                        ? "bg-amber-50 text-amber-700 border border-amber-200/80"
+                        : cd.urgent
+                          ? "bg-amber-50 text-amber-800 border border-amber-300"
+                          : "bg-emerald-50 text-emerald-700 border border-emerald-200/80"
+                    }`}
+                  >
+                    {open ? (
+                      <>
+                        <span className={`h-1.5 w-1.5 rounded-full animate-pulse ${cd.urgent ? "bg-amber-500" : "bg-emerald-500"}`} />
+                        <span>24h ({cd.open ? cd.label : `${activeSession.hoursLeft}h left`})</span>
+                      </>
+                    ) : (
+                      <span>Template required</span>
+                    )}
+                  </span>
+                )
+              })()}
             </div>
             <div className="text-[11px] text-slate-500 font-mono flex items-center gap-1 truncate">
               {!canViewPhoneNumbers && <Lock className="h-2.5 w-2.5 text-amber-600 shrink-0" />}
@@ -433,6 +469,38 @@ export function PwaChatThread({
                     {hasMedia && m.mediaUrl && (
                       <div className="mb-1.5 space-y-1">
                         <MessageMedia url={m.mediaUrl} type={m.type} outgoing={outgoing} />
+                        {(m.type === "AUDIO" || m.type === "VOICE") && (
+                          (m.interactiveData as any)?.transcript ? (
+                            <div
+                              className={`text-[11px] leading-snug rounded-lg px-2.5 py-1.5 border ${
+                                outgoing
+                                  ? "bg-white/10 border-white/20 text-emerald-50"
+                                  : "bg-slate-50 border-slate-200 text-slate-700"
+                              }`}
+                            >
+                              <span className="font-semibold">Transcript: </span>
+                              <span>{(m.interactiveData as any).transcript}</span>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={transcribingId === m.id}
+                              onClick={() => transcribeVoiceNote(m)}
+                              className={`inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full cursor-pointer ${
+                                outgoing
+                                  ? "bg-white/15 text-white hover:bg-white/25"
+                                  : "bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100"
+                              }`}
+                            >
+                              {transcribingId === m.id ? (
+                                <Loader2 className="h-2.5 w-2.5 animate-spin" />
+                              ) : (
+                                <Sparkles className="h-2.5 w-2.5" />
+                              )}
+                              <span>Transcribe (AI)</span>
+                            </button>
+                          )
+                        )}
                         {canTrainAi && (m.type === "IMAGE" || m.type === "DOCUMENT") && (
                           <button
                             type="button"
